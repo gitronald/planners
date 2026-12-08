@@ -2,6 +2,7 @@
 
 | # | Plan | Status | Concluded | PR |
 |---|---|---|---|---|
+| 032 | [Cut the cost of running an umbrella's subplans in order](plans/032-umbrella-run-cost/plan.md) | draft | — | — |
 | 031 | [Adopt the pkgskills build with named installs](plans/031-pkgskills-named-install/plan.md) | draft | — | — |
 | 023 | [Link each open plan's feature-branch copy from the index](plans/023-index-branch-link/plan.md) | draft | — | — |
 | 030 | [Fix the leftovers from the codebase review](plans/030-review-leftovers/plan.md) | done | 2026-11-20 12:32 PT | [#82](https://github.com/gitronald/planners/pull/82) |
