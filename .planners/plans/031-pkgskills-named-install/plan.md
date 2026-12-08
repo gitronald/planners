@@ -9,3 +9,64 @@ pr:
 ---
 
 # Adopt the pkgskills build with named installs
+
+## Plan
+
+### Goal
+
+The next `pkgskills` release (after 0.6.4) lets `<cli> install` and `--check`
+take skill names, and changes what a global install removes. Take that release
+as the floor, and bring this package's test, README, and host declaration in
+line with it.
+
+### What changes underneath
+
+- A global install no longer removes a local Claude Code skill stub, which the
+  global skill shadows. It still removes local rules, agents, and the Codex skill
+  copy, which a harness loads from both places
+- `planners install <skill>` installs the named skill and what it declares in
+  `Skill.needs`. A named install writes no declared lines and does not call
+  `after_install`, so it wires no pre-commit hooks
+- No call this package makes into `pkgskills` changes shape. Its imports, its
+  `after_install` hook, and `install_command(mode)` are unaffected
+
+### What was observed against the unreleased build
+
+Run from this repository with the build overlaid, in a throwaway repository and
+home directory:
+
+- `tests/test_host.py::test_a_global_install_removes_the_local_copies` fails: it
+  asserts the local skill stub is gone after a global install, and the stub now
+  stays. The rest of the suite passes (851 of 852)
+- `planners install --local planners` writes the two skill stubs and nothing else:
+  no rules, no `.gitattributes` line, no hooks. A bare `install --check` afterwards
+  exits 1 on the rules, the line, and the hooks, and prints both repairs
+- A full `install --local` then `install --global` behaves as before, except that
+  `.claude/skills/planners/SKILL.md` is kept and noted as shadowed
+
+### Decisions
+
+1. **Whether the `planners` skill declares `needs`.** The skill reads as working
+   only with the `planners` and `planners-core` rules. Declaring them makes a
+   named install and a named check cover the rules. Recommended: declare both
+2. **Whether to mention named installs in the README at all.** This package ships
+   one skill, so a name selects everything except the lines and the hooks, which
+   is a worse install than the bare one. Recommended: do not advertise it, and say
+   in one sentence that the bare install is the supported form
+
+### Implementation order
+
+1. Raise the `pkgskills` floor in `pyproject.toml` once the release is out, and
+   refresh the lock
+2. Update the failing test to the new line: the local rule and the Codex copy go,
+   the Claude Code stub stays
+3. README's upgrade note: "A global install removes the repo's local copies"
+   becomes the same line, in words
+4. `needs` on the skill, if decision 1 takes it, with a test
+5. Changelog
+
+### Risks
+
+- **The floor ties this release to that one.** Nothing here works against 0.6.4
+  and the new build both, since the test asserts opposite outcomes. Land it only
+  with the floor raised
