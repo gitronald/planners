@@ -265,6 +265,12 @@ what was planned; the Log records what actually happened. Both are valuable.
 and the Log keeps the history. The generated Status column of a subplan table is rewritten by
 `{cli} subplans`, never by hand.
 
+**A feature branch edits only its own plan.** A note for another plan goes in the writing
+plan's Log with a pointer to the other plan, or is logged where the other plan lives: its
+own worktree if it has one, else the mainline (`{cli} log {NNN}`). The other plan gains
+entries there while the branch is open, and an entry added to its file on the branch
+conflicts with them at the merge.
+
 ## Commits
 
 Commit changes in logical chunks during implementation, not one large commit at the end.

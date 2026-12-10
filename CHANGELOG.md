@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - `planners -V` is the short form of `--version`. `-v` is no longer accepted.
+- The `planners` rule says where a note for another plan goes: a feature branch
+  edits only its own plan, and the note is logged in the writing plan or where the
+  other plan lives.
 
 ## [0.19.1] - 2026-11-20
 
