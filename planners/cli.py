@@ -180,7 +180,7 @@ def main_callback(
     version: bool = typer.Option(
         False,
         "--version",
-        "-v",
+        "-V",
         callback=_version_callback,
         is_eager=True,
         help="Show the installed planners version and exit.",

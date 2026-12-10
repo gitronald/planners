@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `planners -V` is the short form of `--version`. `-v` is no longer accepted.
+
 ## [0.19.1] - 2026-11-20
 
 ### Changed

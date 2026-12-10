@@ -56,10 +56,16 @@ def test_schema_list_models() -> None:
 
 def test_version_flag_prints_metadata_version() -> None:
     expected = metadata.version("planners")
-    for flag in ("--version", "-v"):
+    for flag in ("--version", "-V"):
         result = runner.invoke(app, [flag])
         assert result.exit_code == 0
-        assert f"planners {expected}" in result.output
+        assert result.output == f"planners {expected}\n"
+    # Eager: answers before the rest of the line is read.
+    result = runner.invoke(app, ["--version", "no-such-command"])
+    assert result.exit_code == 0
+    assert result.output == f"planners {expected}\n"
+    # -v is not the version flag.
+    assert runner.invoke(app, ["-v"]).exit_code == 2
 
 
 def test_validate_passes_on_conformant_plan(
