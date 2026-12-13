@@ -1,8 +1,8 @@
 ---
 id: 23
 slug: index-branch-link
-status: draft
-branch:
+status: active
+branch: feature/023-index-branch-link
 created: 2026-11-12T13:28:43-08:00
 concluded:
 pr:
@@ -105,3 +105,11 @@ click.
 4. Docs: the rule's storage-layout section (the index's Plan cell), the
    `index` skill, and the changelog.
 5. Regenerate this repo's own index and check it in.
+
+## Log
+
+- **2026-12-13T12:22:22-08:00** — Activated.
+  - Branch: `feature/023-index-branch-link`
+  - Base: `dev` at `c3be4ce`
+  - Worktree: `.worktrees/023-index-branch-link`
+  - PR: pending
