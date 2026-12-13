@@ -1,10 +1,10 @@
 ---
 id: 23
 slug: index-branch-link
-status: implemented
+status: done
 branch: feature/023-index-branch-link
 created: 2026-11-12T13:28:43-08:00
-concluded:
+concluded: 2026-12-13T12:25:48-08:00
 pr: https://github.com/gitronald/planners/pull/88
 ---
 
@@ -125,3 +125,18 @@ click.
 - **2026-12-13T15:40:23-08:00** — Full code review of the PR before the close (two finders and a verifier, then a read of the source diff). No correctness finding.
   - Review follow-up: three efficiency and tidiness points were raised and all are conscious no-ops. `github_slug` runs the whole of `classify` (three git calls, and `ssh -G` for an SSH remote) on each index write and staleness check, about 10 to 20 ms; a stale index followed by a refresh reads the slug twice; and `_on_github` repeats part of the host test in `classify`, which differs on purpose (it leaves out GitHub Enterprise hosts). No code changed.
   - Checks: ruff, ruff format, pyrefly, and pytest were last run on this tip when the plan was marked implemented, and CI passed on it.
+
+## Retrospective
+
+- The link needed one fact the index never had, the repository's slug, and
+  the work was in making every clone compute the same one: lower-casing it,
+  taking it from any URL form, and leaving GitHub Enterprise out, since a
+  host only `gh` knows would make the links come and go between clones.
+- Reading the slug from `origin` on every render, with no committed setting,
+  kept the feature free of configuration. Its cost is that an index written
+  by an older release, or in a clone with no `origin`, reads as stale until
+  it is regenerated. The changelog says so.
+- A link is a 404 between activation and the first push. That was accepted
+  over asking the remote whether the branch exists on each render.
+- The review raised only the price of the extra git calls. A cache was not
+  worth a second source of truth for a few tens of milliseconds.
