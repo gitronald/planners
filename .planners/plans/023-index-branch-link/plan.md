@@ -5,7 +5,7 @@ status: active
 branch: feature/023-index-branch-link
 created: 2026-11-12T13:28:43-08:00
 concluded:
-pr:
+pr: https://github.com/gitronald/planners/pull/88
 ---
 
 # Link each open plan's feature-branch copy from the index
@@ -113,3 +113,4 @@ click.
   - Base: `dev` at `c3be4ce`
   - Worktree: `.worktrees/023-index-branch-link`
   - PR: pending
+- **2026-12-13T12:25:53-08:00** — PR opened: https://github.com/gitronald/planners/pull/88
