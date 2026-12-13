@@ -2,7 +2,7 @@
 
 | # | Plan | Status | Concluded | PR |
 |---|---|---|---|---|
-| 023 | [Link each open plan's feature-branch copy from the index](plans/023-index-branch-link/plan.md) | active | — | — |
+| 023 | [Link each open plan's feature-branch copy from the index](plans/023-index-branch-link/plan.md) · [branch](https://github.com/gitronald/planners/blob/feature/023-index-branch-link/.planners/plans/023-index-branch-link/plan.md) | active | — | — |
 | 034 | [Make a repo's recorded symlinks in a new worktree](plans/034-worktree-recorded-symlinks/plan.md) | draft | — | — |
 | 033 | [Drive several plans through one pipeline](plans/033-multiple-plan-pipeline/plan.md) | draft | — | — |
 | 032 | [Cut the cost of running an umbrella's subplans in order](plans/032-umbrella-run-cost/plan.md) | draft | — | — |

@@ -1345,6 +1345,31 @@ def test_validate_flags_an_index_that_disagrees_with_the_frontmatter(
     assert "planners index ." in result.output
 
 
+def test_index_links_an_open_plan_s_branch_on_a_github_origin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _write_plan(tmp_path / ".planners" / "plans", "001-thing", _VALID_PLAN)
+    index = tmp_path / ".planners" / "README.md"
+    # No origin: no link, and validate agrees with the index as written
+    assert runner.invoke(app, ["index", "."]).exit_code == 0
+    assert "[branch]" not in index.read_text(encoding="utf-8")
+    assert runner.invoke(app, ["validate", "."]).exit_code == 0
+    # The same repo once origin is on GitHub: the unlinked index is stale
+    git(tmp_path, "remote", "add", "origin", "git@github.com:Owner/Repo.git")
+    assert runner.invoke(app, ["validate", "."]).exit_code == 1
+    assert runner.invoke(app, ["index", "."]).exit_code == 0
+    link = (
+        "[branch](https://github.com/owner/repo/blob/feature/thing/"
+        ".planners/plans/001-thing/plan.md)"
+    )
+    assert link in index.read_text(encoding="utf-8")
+    assert runner.invoke(app, ["validate", "."]).exit_code == 0
+    # Another clone's HTTPS remote, as a CI checkout sets it, reads it current
+    git(tmp_path, "remote", "set-url", "origin", "https://github.com/owner/repo")
+    assert runner.invoke(app, ["validate", "."]).exit_code == 0
+
+
 def test_validate_checks_the_index_when_handed_a_single_plan_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

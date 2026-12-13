@@ -549,14 +549,18 @@ def _guard_base_branch(
     raise typer.Exit(1)
 
 
-def _index_document(metas: list[PlanMetadata], cols: str) -> str:
+def _index_document(
+    metas: list[PlanMetadata], cols: str, slug: str | None = None
+) -> str:
     """Assemble the index document from already-parsed plan metadata.
 
     The one place that assembly happens: :func:`_refresh_index` writes it, and
     :func:`_index_is_stale` compares the tracked file against it in each column
-    set, parsing the plans once rather than once per rendering.
+    set, parsing the plans once rather than once per rendering. ``slug`` is
+    :func:`planners.remote.github_slug` for the repo, read once by the caller,
+    so the write and the comparison link the same branches.
     """
-    return render_index(INDEX_TITLE, render_plans_table(metas, cols=cols))
+    return render_index(INDEX_TITLE, render_plans_table(metas, cols=cols, slug=slug))
 
 
 def _index_is_stale(repo_root: Path) -> bool:
@@ -583,7 +587,8 @@ def _index_is_stale(repo_root: Path) -> bool:
     except (OSError, UnicodeDecodeError):
         return True
     metas = _collect_metas(repo_root / PLANS_DIR)
-    return all(current != _index_document(metas, cols) for cols in INDEX_COLS)
+    slug = remote_mod.github_slug(repo_root)
+    return all(current != _index_document(metas, cols, slug) for cols in INDEX_COLS)
 
 
 def _repo_root_of(plan: Path) -> Path | None:
@@ -624,7 +629,8 @@ def _refresh_index(repo_root: Path, cols: str | None = None) -> Path:
             cols = "curated"
     metas = _collect_metas(repo_root / PLANS_DIR)
     index.parent.mkdir(parents=True, exist_ok=True)
-    index.write_text(_index_document(metas, cols), encoding="utf-8")
+    slug = remote_mod.github_slug(repo_root)
+    index.write_text(_index_document(metas, cols, slug), encoding="utf-8")
     return index
 
 
