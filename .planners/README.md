@@ -2,11 +2,11 @@
 
 | # | Plan | Status | Concluded | PR |
 |---|---|---|---|---|
-| 023 | [Link each open plan's feature-branch copy from the index](plans/023-index-branch-link/plan.md) | active | — | — |
 | 034 | [Make a repo's recorded symlinks in a new worktree](plans/034-worktree-recorded-symlinks/plan.md) | draft | — | — |
 | 033 | [Drive several plans through one pipeline](plans/033-multiple-plan-pipeline/plan.md) | draft | — | — |
 | 032 | [Cut the cost of running an umbrella's subplans in order](plans/032-umbrella-run-cost/plan.md) | draft | — | — |
 | 031 | [Adopt the pkgskills build with named installs](plans/031-pkgskills-named-install/plan.md) | draft | — | — |
+| 023 | [Link each open plan's feature-branch copy from the index](plans/023-index-branch-link/plan.md) | done | 2026-12-13 12:25 PT | [#88](https://github.com/gitronald/planners/pull/88) |
 | 030 | [Fix the leftovers from the codebase review](plans/030-review-leftovers/plan.md) | done | 2026-11-20 12:32 PT | [#82](https://github.com/gitronald/planners/pull/82) |
 | 029 | [Review and clean up the codebase](plans/029-codebase-review-and-cleanup/plan.md) | done | 2026-11-20 11:46 PT | [#81](https://github.com/gitronald/planners/pull/81) |
 | 028 | [Treat review follow-ups as one round and cut lifecycle paperwork](plans/028-review-rounds-and-lifecycle-paperwork/plan.md) | done | 2026-11-19 15:00 PT | [#79](https://github.com/gitronald/planners/pull/79) |

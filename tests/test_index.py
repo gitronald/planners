@@ -67,6 +67,72 @@ def test_sort_is_deterministic_total_order() -> None:
     assert [m.id for m in sort_plans(metas)] == [3, 2, 1]
 
 
+def _branch_meta(status: Status, branch: str | None = "feature/x") -> PlanMetadata:
+    return PlanMetadata(
+        id=31,
+        slug="x",
+        status=status,
+        branch=branch,
+        created="2026-06-07T12:00:00-07:00",
+        title="T",
+        dirname="031-x",
+    )
+
+
+_TITLE_LINK = "[T](plans/031-x/plan.md)"
+_BRANCH_LINK = (
+    " · [branch](https://github.com/owner/repo/blob/feature/x/"
+    ".planners/plans/031-x/plan.md)"
+)
+
+
+def _plan_cells(
+    metas: list[PlanMetadata], cols: str = "curated", slug: str | None = None
+) -> list[str]:
+    rows = render_plans_table(metas, cols=cols, slug=slug).splitlines()[2:]
+    return [row.split(" | ")[1] for row in rows]
+
+
+@pytest.mark.parametrize(
+    ("status", "linked"),
+    [
+        (Status.active, True),
+        (Status.implemented, True),
+        (Status.blocked, True),
+        # A draft's branch is an intent; a closed plan's is merged or gone
+        (Status.draft, False),
+        (Status.done, False),
+        (Status.inactive, False),
+        (Status.retired, False),
+    ],
+)
+@pytest.mark.parametrize("cols", ["curated", "all"])
+def test_open_plan_links_its_branch_copy(
+    status: Status, linked: bool, cols: str
+) -> None:
+    (cell,) = _plan_cells([_branch_meta(status)], cols=cols, slug="owner/repo")
+    assert cell == _TITLE_LINK + (_BRANCH_LINK if linked else "")
+
+
+@pytest.mark.parametrize("branch", ["", None])
+def test_plan_without_a_branch_gets_no_branch_link(branch: str | None) -> None:
+    (cell,) = _plan_cells([_branch_meta(Status.active, branch)], slug="owner/repo")
+    assert cell == _TITLE_LINK
+
+
+def test_no_github_remote_means_no_branch_link() -> None:
+    assert _plan_cells([_branch_meta(Status.active)]) == [_TITLE_LINK]
+    assert _plan_cells([_branch_meta(Status.active)], slug=None) == [_TITLE_LINK]
+
+
+def test_branch_link_escapes_what_a_url_reserves() -> None:
+    meta = _branch_meta(Status.active, "feature/a b#c(d)|e")
+    (row,) = render_plans_table([meta], slug="owner/repo").splitlines()[2:]
+    assert "/blob/feature/a%20b%23c%28d%29%7Ce/.planners/" in row
+    # The cell still splits into the table's five columns
+    assert row.count(" | ") == 4
+
+
 def _sub_meta(
     plan_id: int, sub: str, status: Status, concluded: str = "", title: str = "T"
 ) -> PlanMetadata:

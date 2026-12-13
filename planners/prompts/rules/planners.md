@@ -43,6 +43,16 @@ edit that changes a plan's title, status, `concluded`, or `pr` must be committed
 with a refreshed index. The lifecycle commands refresh and commit it themselves, and `log`
 repairs a stale one it finds; after a hand edit to frontmatter, or a merge you resolved by
 hand, run `{cli} index .` before committing (`validate --no-index` skips the comparison).
+
+The index's Plan cell links the plan file as the checkout has it. While a plan is open, its
+live copy is on its feature branch: the Log, the Handoff, and the status changes land there,
+and the mainline's copy is stale until the merge. So a plan that is `active`, `implemented`,
+or `blocked` and records a `branch` gets a second link, `[branch]`, to the plan file on that
+branch on GitHub. It shows the branch as pushed, not an unpushed edit, and is a 404 between
+the activation commit and the branch's first push. The links are written only when `origin`
+is a repository on github.com (`{cli} remote` reports `github`), and are built from the
+frontmatter and `origin`'s URL alone, so every clone of the repo generates the same index.
+A fork's clone links the fork, where its branches are.
 `install` marks the index `merge=union` and wires a `post-merge` hook that regenerates it
 after a clean local merge and puts the repair **into the merge commit** while that commit is
 still local (it is left as an uncommitted change otherwise, and the hook says why); the `index`

@@ -13,8 +13,10 @@ from planners.remote import (
     classify,
     effects,
     gh_hosts,
+    github_slug,
     redact_url,
     url_host,
+    url_slug,
 )
 from tests.helpers import git, init_git, write_script
 
@@ -58,6 +60,39 @@ def test_url_host(url: str, host: str | None) -> None:
 )
 def test_redact_url(url: str, shown: str) -> None:
     assert redact_url(url) == shown
+
+
+@pytest.mark.parametrize(
+    ("url", "slug"),
+    [
+        ("git@github.com:owner/repo.git", "owner/repo"),
+        ("git@github.com:owner/repo", "owner/repo"),
+        ("github.com:owner/repo.git", "owner/repo"),
+        ("ssh://git@github.com/owner/repo.git", "owner/repo"),
+        ("ssh://git@ssh.github.com:443/owner/repo.git", "owner/repo"),
+        ("https://github.com/owner/repo", "owner/repo"),
+        ("https://github.com/owner/repo.git", "owner/repo"),
+        ("https://github.com/owner/repo/", "owner/repo"),
+        ("https://user:token@github.com/owner/repo.git", "owner/repo"),
+        ("https://***@github.com/owner/repo.git", "owner/repo"),
+        # Case does not tell two clones of one repository apart
+        ("git@github.com:Owner/My-Repo.git", "owner/my-repo"),
+        ("https://github.com/owner/repo.name", "owner/repo.name"),
+        # Not exactly owner/repo
+        ("https://github.com/owner", None),
+        ("https://github.com/owner/repo/extra", None),
+        ("https://github.com/owner/..", None),
+        ("https://github.com/own er/repo", None),
+        ("https://github.com", None),
+        ("git@github.com:repo.git", None),
+        # No host
+        ("/srv/git/owner/repo.git", None),
+        ("file:///srv/git/owner/repo.git", None),
+        ("C:/git/owner/repo.git", None),
+    ],
+)
+def test_url_slug(url: str, slug: str | None) -> None:
+    assert url_slug(url) == slug
 
 
 def _repo_with_origin(root: Path, url: str | None) -> Path:
@@ -196,6 +231,62 @@ def test_classify_does_not_ask_ssh_about_https(
     _fake_ssh(tmp_path, monkeypatch, 'echo "hostname github.com"\n')
     root = _repo_with_origin(tmp_path / "repo", "https://gitlab.com/owner/repo")
     assert classify(root).kind is RemoteKind.other_forge
+
+
+@pytest.mark.parametrize(
+    ("url", "slug"),
+    [
+        ("git@github.com:owner/repo.git", "owner/repo"),
+        ("https://github.com/owner/repo", "owner/repo"),
+        ("ssh://git@ssh.github.com:443/owner/repo.git", "owner/repo"),
+        ("git@gitlab.com:owner/repo.git", None),
+        ("https://git.overleaf.com/0123456789abcdef", None),
+        ("/srv/git/owner/repo.git", None),
+        (None, None),
+    ],
+)
+def test_github_slug(url: str | None, slug: str | None, tmp_path: Path) -> None:
+    assert github_slug(_repo_with_origin(tmp_path / "repo", url)) == slug
+
+
+def test_github_slug_resolves_an_ssh_config_alias(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_ssh(tmp_path, monkeypatch, 'echo "hostname github.com"\n')
+    root = _repo_with_origin(tmp_path / "repo", "git@gh-work:owner/repo.git")
+    assert github_slug(root) == "owner/repo"
+
+
+def test_github_slug_leaves_out_an_enterprise_host(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `github` here only because this machine's gh knows the host, so another
+    # clone would not agree
+    monkeypatch.setenv("GH_HOST", "github.example.com")
+    root = _repo_with_origin(tmp_path / "repo", "https://github.example.com/o/r")
+    assert classify(root).kind is RemoteKind.github
+    assert github_slug(root) is None
+
+
+def test_an_override_to_another_kind_turns_the_slug_off(tmp_path: Path) -> None:
+    root = _repo_with_origin(tmp_path / "repo", "git@github.com:owner/repo.git")
+    git(root, "config", "planners.remoteKind", "bare")
+    assert github_slug(root) is None
+
+
+def test_github_slug_under_an_override_to_github(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # classify leaves the alias unresolved once an override decides the kind
+    _fake_ssh(tmp_path, monkeypatch, 'echo "hostname github.com"\n')
+    root = _repo_with_origin(tmp_path / "repo", "git@gh-work:owner/repo.git")
+    git(root, "config", "planners.remoteKind", "github")
+    assert classify(root).host == "gh-work"
+    assert github_slug(root) == "owner/repo"
+    # A host the override calls github, but which is not github.com
+    other = _repo_with_origin(tmp_path / "other", "https://git.example.org/o/r")
+    git(other, "config", "planners.remoteKind", "github")
+    assert github_slug(other) is None
 
 
 @pytest.mark.parametrize("value", ["Single-Branch", "single_branch"])
