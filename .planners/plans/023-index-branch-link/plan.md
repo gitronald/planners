@@ -1,7 +1,7 @@
 ---
 id: 23
 slug: index-branch-link
-status: active
+status: implemented
 branch: feature/023-index-branch-link
 created: 2026-11-12T13:28:43-08:00
 concluded:
@@ -121,3 +121,4 @@ click.
   - Not fixed, by design: an index written with no `origin` reads stale once `origin` is on GitHub (and the reverse), so an export with no remote disagrees with its source. A test records it
   - This repo's hooks run `uv run planners`, the checkout's code, so until this release is installed a lifecycle command run here with the installed `planners` writes an index without links, and the `planners-validate` hook then refuses the commit. Run the lifecycle commands here as `uv run planners ...` until then. The same holds in any repo while its clones are on different releases, and the changelog says so
   - Checks: ruff, ruff format, pyrefly, and 903 pytest tests pass (coverage 95%). This repo's index is regenerated and checked in
+- **2026-12-13T12:26:05-08:00** — Implemented: 4 commits ahead of `dev`.
