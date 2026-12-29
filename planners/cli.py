@@ -465,6 +465,27 @@ def _collect_metas(plans_dir: Path) -> list[PlanMetadata]:
     return metas
 
 
+def _statuses(values: list[str] | None) -> tuple[Status, ...]:
+    """The statuses a ``--status`` option names, or exit: open ones when none given.
+
+    ``all`` stands alone and means every status; a repeat counts once.
+    """
+    if not values:
+        return review_mod.DEFAULT_STATUSES
+    names = [value.strip() for value in values]
+    if "all" in names:
+        if len(names) > 1:
+            _err("--status all cannot be combined with other statuses.")
+            raise typer.Exit(1)
+        return tuple(Status)
+    try:
+        return tuple(dict.fromkeys(Status(name) for name in names))
+    except ValueError:
+        allowed = ", ".join(["all", *(s.value for s in Status)])
+        _err(f"invalid --status {values!r}; use one of: {allowed}.")
+        raise typer.Exit(1) from None
+
+
 def _git(root: Path, args: list[str]) -> None:
     """Run a git command in ``root``, with arguments as a list (never shell=True).
 
@@ -3121,21 +3142,7 @@ def review(
         raise typer.Exit(1)
 
     plans_dir = root / PLANS_DIR
-    statuses = review_mod.DEFAULT_STATUSES
-    if status:
-        values = [value.strip() for value in status]
-        if "all" in values:
-            if len(values) > 1:
-                _err("--status all cannot be combined with other statuses.")
-                raise typer.Exit(1)
-            statuses = tuple(Status)
-        else:
-            try:
-                statuses = tuple(dict.fromkeys(Status(value) for value in values))
-            except ValueError:
-                allowed = ", ".join(["all", *(s.value for s in Status)])
-                _err(f"invalid --status {status!r}; use one of: {allowed}.")
-                raise typer.Exit(1) from None
+    statuses = _statuses(status)
 
     only: str | None = None
     if ref is not None:
