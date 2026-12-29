@@ -1,11 +1,15 @@
 """CLI tests for ``list``."""
 
+import inspect
 import json
+import re
 from pathlib import Path
 
 import pytest
+from typer.models import CommandInfo
 from typer.testing import CliRunner
 
+from planners import cli
 from planners.cli import app
 from planners.index import sort_plans
 from planners.metadata import PlanMetadata, Status
@@ -233,3 +237,42 @@ def test_changes_nothing(repo: Path, args: list[str]) -> None:
     # No index exists in this repo, so a refresh would show as an untracked file.
     assert git_out(repo, "status", "--porcelain", "--untracked-files=all") == ""
     assert git_out(repo, "rev-parse", "HEAD") == head
+
+
+def test_only_unreadable_plans_is_not_reported_as_no_plans(tmp_path: Path) -> None:
+    path = _plan(tmp_path, "000", "draft")
+    path.write_text("no frontmatter\n", encoding="utf-8")
+    result = runner.invoke(app, ["list", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    assert "warning: skipping" in result.stderr
+    assert result.stdout.startswith("no readable plans in ")
+
+
+def test_json_does_not_depend_on_the_output_encoding(repo: Path) -> None:
+    title = "Map a \u2192 b"
+    _plan(repo, "011", "draft", title=title)
+    result = runner.invoke(app, ["list", "--json"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.isascii()
+    assert title in {record["title"] for record in json.loads(result.stdout)}
+
+
+@pytest.mark.parametrize("command", ["list", "review"])
+def test_status_help_names_every_status_and_the_defaults(command: str) -> None:
+    info = next(c for c in app.registered_commands if _name(c) == command)
+    assert info.callback is not None
+    option = inspect.signature(info.callback).parameters["status"].default
+    accepted, default = option.help.split(" Default: ")
+    assert set(re.findall(r"\w+", accepted.partition(": ")[2])) - {"or"} == {
+        "all",
+        *(status.value for status in Status),
+    }
+    assert re.findall(r"\w+", default.replace("and ", "")) == [
+        status.value for status in DEFAULT_STATUSES
+    ]
+    assert option.help == cli._status_help(command)
+
+
+def _name(info: CommandInfo) -> str:
+    """A registered command's name, which Typer leaves unset when it is implicit."""
+    return info.name or getattr(info.callback, "__name__", "")

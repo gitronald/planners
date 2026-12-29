@@ -472,6 +472,20 @@ def _collect_metas(plans_dir: Path) -> list[PlanMetadata]:
     return metas
 
 
+def _series(names: Sequence[str], conjunction: str) -> str:
+    """The names as prose: ``a``, ``a or b``, ``a, b, or c``."""
+    if len(names) < 3:
+        return f" {conjunction} ".join(names)
+    return f"{', '.join(names[:-1])}, {conjunction} {names[-1]}"
+
+
+def _status_help(verb: str) -> str:
+    """Help for a ``--status`` option that :func:`_statuses` reads."""
+    accepted = _series(["all", *Status], "or")
+    default = _series(review_mod.DEFAULT_STATUSES, "and")
+    return f"Statuses to {verb} (repeatable): {accepted}. Default: {default}."
+
+
 def _statuses(values: list[str] | None) -> tuple[Status, ...]:
     """The statuses a ``--status`` option names, or exit: open ones when none given.
 
@@ -3100,9 +3114,7 @@ def review(
         None,
         "--status",
         "-s",
-        help="Statuses to review (repeatable): all, active, draft, done, retired, "
-        "implemented, blocked, or inactive. Default: active, implemented, draft, and "
-        "blocked.",
+        help=_status_help("review"),
     ),
     json_: bool = typer.Option(
         False, "--json", help="Emit the report as JSON, for the review skill."
@@ -3321,14 +3333,6 @@ def index(
         typer.echo(aftermerge.repair(repo_path.resolve(), INDEX_PATH.as_posix()))
 
 
-def _any_of(statuses: Sequence[Status]) -> str:
-    """The statuses as prose: ``draft``, ``draft or done``, ``a, b, or c``."""
-    names = [status.value for status in statuses]
-    if len(names) < 3:
-        return " or ".join(names)
-    return f"{', '.join(names[:-1])}, or {names[-1]}"
-
-
 # Not named `list`, which would shadow the builtin in this module's annotations.
 @app.command(name="list")
 def list_plans(
@@ -3339,9 +3343,7 @@ def list_plans(
         None,
         "--status",
         "-s",
-        help="Statuses to list (repeatable): all, active, draft, done, retired, "
-        "implemented, blocked, or inactive. Default: active, implemented, draft, and "
-        "blocked.",
+        help=_status_help("list"),
     ),
     json_: bool = typer.Option(
         False, "--json", help="Print the plans as a JSON array in place of the table."
@@ -3370,13 +3372,15 @@ def list_plans(
     listed = sort_plans([meta for meta in metas if meta.status in statuses])
     if json_:
         records = [meta.to_record() for meta in listed]
-        typer.echo(json.dumps(records, indent=2, ensure_ascii=False))
+        typer.echo(json.dumps(records, indent=2))
         return
     if not metas:
-        typer.echo(f"no plans in {plans_dir}")
+        # Every plan may have been skipped as unreadable, which is not "no plans".
+        found = "readable plans" if _plan_files(plans_dir) else "plans"
+        typer.echo(f"no {found} in {plans_dir}")
         return
     if not listed:
-        typer.echo(f"no {_any_of(statuses)} plans; `-s all` lists every plan")
+        typer.echo(f"no {_series(statuses, 'or')} plans; `-s all` lists every plan")
         return
 
     rows = [("plan", "status", "branch", "title")]
