@@ -2,8 +2,8 @@
 
 Commands: ``add``, ``finalize``, ``start``, ``activate``, ``set-pr``,
 ``implemented``, ``finish``, ``retire``, ``block``, ``log``, ``conclude``, ``subplans``,
-``review``, ``base``, ``remote``, ``index``, ``schema``, and ``validate``, plus
-``skill``, ``rule``, ``doc``, ``install``, and ``permissions``, which
+``review``, ``base``, ``remote``, ``index``, ``list``, ``schema``, and ``validate``,
+plus ``skill``, ``rule``, ``doc``, ``install``, and ``permissions``, which
 :func:`pkgskills.register` mounts from :data:`planners.host.HOST`. Writing plan
 files is confined to this module; the schema, index, body, and Log-entry
 transforms stay pure. Every shell-out, here and in the modules that run git or
@@ -40,7 +40,13 @@ from planners import start as start_mod
 from planners import subplans as subplans_mod
 from planners.body import append_to_section, section_span, set_frontmatter_key
 from planners.host import HOST
-from planners.index import INDEX_PATH, render_index, render_plans_table, tracked_cols
+from planners.index import (
+    INDEX_PATH,
+    render_index,
+    render_plans_table,
+    sort_plans,
+    tracked_cols,
+)
 from planners.metadata import (
     CLOSED_STATUSES,
     DIRNAME_RE,
@@ -63,8 +69,8 @@ from planners.utils import (
 
 # Commands the group lets through. `skill`, `doc`, `rule`, and `schema` only print,
 # `validate` only reads the paths it is given, and `permissions` manages Claude Code
-# settings rather than a repository. `index`, `base`, and `remote` name their repository
-# with an argument, and check that path themselves.
+# settings rather than a repository. `index`, `list`, `base`, and `remote` name their
+# repository with an argument, and check that path themselves.
 _NOT_GUARDED = frozenset(
     {
         "skill",
@@ -74,6 +80,7 @@ _NOT_GUARDED = frozenset(
         "validate",
         "permissions",
         "index",
+        "list",
         "base",
         "remote",
     }
@@ -463,6 +470,41 @@ def _collect_metas(plans_dir: Path) -> list[PlanMetadata]:
         except PlanError as exc:
             _err(f"warning: skipping {path}: {exc}")
     return metas
+
+
+def _series(names: Sequence[str], conjunction: str) -> str:
+    """The names as prose: ``a``, ``a or b``, ``a, b, or c``."""
+    if len(names) < 3:
+        return f" {conjunction} ".join(names)
+    return f"{', '.join(names[:-1])}, {conjunction} {names[-1]}"
+
+
+def _status_help(verb: str) -> str:
+    """Help for a ``--status`` option that :func:`_statuses` reads."""
+    accepted = _series(["all", *Status], "or")
+    default = _series(review_mod.DEFAULT_STATUSES, "and")
+    return f"Statuses to {verb} (repeatable): {accepted}. Default: {default}."
+
+
+def _statuses(values: list[str] | None) -> tuple[Status, ...]:
+    """The statuses a ``--status`` option names, or exit: open ones when none given.
+
+    ``all`` stands alone and means every status; a repeat counts once.
+    """
+    if not values:
+        return review_mod.DEFAULT_STATUSES
+    names = [value.strip() for value in values]
+    if "all" in names:
+        if len(names) > 1:
+            _err("--status all cannot be combined with other statuses.")
+            raise typer.Exit(1)
+        return tuple(Status)
+    try:
+        return tuple(dict.fromkeys(Status(name) for name in names))
+    except ValueError:
+        allowed = ", ".join(["all", *(s.value for s in Status)])
+        _err(f"invalid --status {values!r}; use one of: {allowed}.")
+        raise typer.Exit(1) from None
 
 
 def _git(root: Path, args: list[str]) -> None:
@@ -3072,9 +3114,7 @@ def review(
         None,
         "--status",
         "-s",
-        help="Statuses to review (repeatable): all, active, draft, done, retired, "
-        "implemented, blocked, or inactive. Default: active, implemented, draft, and "
-        "blocked.",
+        help=_status_help("review"),
     ),
     json_: bool = typer.Option(
         False, "--json", help="Emit the report as JSON, for the review skill."
@@ -3121,21 +3161,7 @@ def review(
         raise typer.Exit(1)
 
     plans_dir = root / PLANS_DIR
-    statuses = review_mod.DEFAULT_STATUSES
-    if status:
-        values = [value.strip() for value in status]
-        if "all" in values:
-            if len(values) > 1:
-                _err("--status all cannot be combined with other statuses.")
-                raise typer.Exit(1)
-            statuses = tuple(Status)
-        else:
-            try:
-                statuses = tuple(dict.fromkeys(Status(value) for value in values))
-            except ValueError:
-                allowed = ", ".join(["all", *(s.value for s in Status)])
-                _err(f"invalid --status {status!r}; use one of: {allowed}.")
-                raise typer.Exit(1) from None
+    statuses = _statuses(status)
 
     only: str | None = None
     if ref is not None:
@@ -3305,6 +3331,68 @@ def index(
     typer.echo(f"updated {readme}")
     if after_merge:
         typer.echo(aftermerge.repair(repo_path.resolve(), INDEX_PATH.as_posix()))
+
+
+# Not named `list`, which would shadow the builtin in this module's annotations.
+@app.command(name="list")
+def list_plans(
+    repo_path: Path = typer.Argument(
+        Path("."), help="Repo root (contains .planners/)."
+    ),
+    status: list[str] | None = typer.Option(
+        None,
+        "--status",
+        "-s",
+        help=_status_help("list"),
+    ),
+    json_: bool = typer.Option(
+        False, "--json", help="Print the plans as a JSON array in place of the table."
+    ),
+) -> None:
+    """Print a repo's plans as a table: number, status, branch, and title. Reads only.
+
+    Lists open plans unless ``--status`` says otherwise, in the order of the index
+    (``.planners/README.md``).
+
+    The table shows the plan files in this checkout. An open plan's later status
+    changes are committed on its feature branch, so the mainline can list a plan as
+    ``active`` that its branch has marked ``implemented``.
+    """
+    _require_repository(repo_path)
+    statuses = _statuses(status)
+    plans_dir = repo_path / PLANS_DIR
+    if not plans_dir.is_dir():
+        _err(
+            f"no plans directory at {plans_dir.resolve()}; run this from a repo root, "
+            "or pass one."
+        )
+        raise typer.Exit(1)
+
+    metas = _collect_metas(plans_dir)
+    listed = sort_plans([meta for meta in metas if meta.status in statuses])
+    if json_:
+        records = [meta.to_record() for meta in listed]
+        typer.echo(json.dumps(records, indent=2))
+        return
+    if not metas:
+        # Every plan may have been skipped as unreadable, which is not "no plans".
+        found = "readable plans" if _plan_files(plans_dir) else "plans"
+        typer.echo(f"no {found} in {plans_dir}")
+        return
+    if not listed:
+        typer.echo(f"no {_series(statuses, 'or')} plans; `-s all` lists every plan")
+        return
+
+    rows = [("plan", "status", "branch", "title")]
+    rows += [
+        (meta.prefix, meta.status.value, meta.branch or "-", meta.title or meta.slug)
+        for meta in listed
+    ]
+    # The title is last and unpadded, so a long one wraps and a pipe gets it whole.
+    widths = [max(len(row[column]) for row in rows) for column in range(3)]
+    for *cells, title in rows:
+        padded = [f"{cell:<{width}}" for cell, width in zip(cells, widths, strict=True)]
+        typer.echo("  ".join([*padded, title]))
 
 
 @app.command()

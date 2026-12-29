@@ -1,11 +1,11 @@
 ---
 id: 35
 slug: list-command
-status: active
+status: done
 branch: feature/list-command
 created: 2026-12-29T13:46:24-08:00
-concluded:
-pr:
+concluded: 2026-12-29T13:54:38-08:00
+pr: https://github.com/gitronald/planners/pull/90
 ---
 
 # Add a list command that prints a repo's plans in the terminal
@@ -104,3 +104,18 @@ plan  status   branch                title
   - Base: `dev` at `dc0707b`
   - Worktree: `.worktrees/035-list-command`
   - PR: pending
+- **2026-12-29T13:51:06-08:00** — Added `planners list` with its tests, after moving the `--status` parsing out of `review` into a helper both commands call; the review tests pass unedited. The `planners` rule now names `list` among the commands that check the path they are given, and points to it for lookups. The full suite (925 tests), ruff, and pyrefly passed on this change. The activation commit had to be made with the repo's own version (`uv run planners`): the installed 0.19.1 renders the index without the branch links added since, and the validate hook rejects that.
+- **2026-12-29T13:51:12-08:00** — PR opened: https://github.com/gitronald/planners/pull/90
+- **2026-12-29T13:51:16-08:00** — Implemented: 4 commits ahead of `dev`.
+- **2026-12-29T13:54:38-08:00** — Reviewed PR #90 and fixed what it found, before the merge.
+  - Review follow-up: three findings, all actioned, each with a regression test in `tests/test_cli_list.py`. `list` said "no plans" when every plan was unreadable, and now says "no readable plans". `list --json` depended on the output encoding and raised an error on a non-UTF-8 one, and now escapes non-ASCII text as `review --json` does. The `--status` help was written by hand in both `review` and `list`, and is now built from the statuses themselves. No conscious no-ops.
+  - The table itself still prints titles as written, so a title the terminal's encoding cannot hold is an error there.
+  - The full suite (929 tests), ruff, and pyrefly passed on this change.
+
+## Retrospective
+
+- The plan's decisions held: the command shipped with the interface, order, and default set as written, and none was reopened
+- Moving the `--status` parsing first, with the `review` tests unedited, showed the move changed nothing. The help text beside it was copied instead of shared, and the review caught that
+- `_collect_metas` drops an unreadable plan, so an empty result has two causes. A command that reports on an empty result has to tell them apart
+- JSON output should keep the default ASCII escaping: it is valid in any output encoding, and `review --json` already did so
+- The installed `planners` lagged the repo, whose index format had changed, so lifecycle commits here had to run through `uv run planners`
