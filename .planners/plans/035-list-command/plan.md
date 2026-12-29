@@ -1,7 +1,7 @@
 ---
 id: 35
 slug: list-command
-status: draft
+status: active
 branch: feature/list-command
 created: 2026-12-29T13:46:24-08:00
 concluded:
@@ -96,3 +96,11 @@ plan  status   branch                title
 - Listing several repos at once
 - Rows for nested subplans, which `planners subplans <NNN>` prints
 - Color, paging, and a choice of columns
+
+## Log
+
+- **2026-12-29T13:48:35-08:00** — Activated.
+  - Branch: `feature/list-command`
+  - Base: `dev` at `dc0707b`
+  - Worktree: `.worktrees/035-list-command`
+  - PR: pending
