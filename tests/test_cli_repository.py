@@ -38,6 +38,7 @@ GUARDED = {
 PATH_CHECKED = {
     "base": ["base"],
     "index": ["index"],
+    "list": ["list"],
     "remote": ["remote"],
 }
 
