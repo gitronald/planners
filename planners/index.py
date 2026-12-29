@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from planners.metadata import PlanMetadata, Status
@@ -149,11 +150,34 @@ def _pr_cell(pr: str | None) -> str:
     return f"[{label}]({pr})"
 
 
-def _plan_cell(meta: PlanMetadata) -> str:
+# The statuses whose live copy is on the feature branch: its Log, Handoff, and
+# status changes land there, and the mainline's copy is stale until the merge.
+# A draft's branch is an intent, not yet a branch; a closed plan's is merged or
+# gone.
+BRANCH_LINKED = frozenset({Status.active, Status.implemented, Status.blocked})
+
+
+def _branch_link(meta: PlanMetadata, path: str, slug: str | None) -> str:
+    """A link to the plan file on its feature branch on GitHub, or ``""``.
+
+    ``slug`` is the repository's ``owner/repo``, or ``None`` when ``origin`` is
+    not on GitHub. The URL shows the branch as pushed. A character a URL
+    reserves is percent-encoded, with the ``/`` of ``feature/<slug>`` kept.
+    """
+    if not slug or not meta.branch or meta.status not in BRANCH_LINKED:
+        return ""
+    branch = quote(meta.branch, safe="/")
+    url = f"https://github.com/{slug}/blob/{branch}/.planners/{path}"
+    return f" · [branch]({url})"
+
+
+def _plan_cell(meta: PlanMetadata, slug: str | None = None) -> str:
     dirname = meta.dirname or f"{meta.prefix}-{meta.slug}"
     # Link is relative to .planners/README.md; plan dirs live under plans/, so
     # the target is plans/{NNN}[x]-{slug}/plan.md.
-    return f"[{_escape(meta.title or meta.slug)}](plans/{dirname}/plan.md)"
+    path = f"plans/{dirname}/plan.md"
+    title = f"[{_escape(meta.title or meta.slug)}]({path})"
+    return title + _branch_link(meta, path, slug)
 
 
 def _header_row(header: tuple[str, ...]) -> str:
@@ -169,8 +193,14 @@ def tracked_cols(document: str) -> str:
     return "all" if _header_row(WIDE_HEADER) in document.splitlines() else "curated"
 
 
-def render_plans_table(metas: list[PlanMetadata], cols: str = "curated") -> str:
-    """Render the markdown plans table. ``cols`` is ``curated`` or ``all``."""
+def render_plans_table(
+    metas: list[PlanMetadata], cols: str = "curated", slug: str | None = None
+) -> str:
+    """Render the markdown plans table. ``cols`` is ``curated`` or ``all``.
+
+    With ``slug``, the repository's ``owner/repo`` on GitHub, each open plan
+    that has a branch also links its copy there (see :func:`_branch_link`).
+    """
     wide = cols == "all"
     header = WIDE_HEADER if wide else CURATED_HEADER
     lines = [
@@ -178,7 +208,7 @@ def render_plans_table(metas: list[PlanMetadata], cols: str = "curated") -> str:
         "|" + "|".join(["---"] * len(header)) + "|",
     ]
     for meta in sort_plans(metas):
-        cells = [meta.prefix, _plan_cell(meta), meta.status.value]
+        cells = [meta.prefix, _plan_cell(meta, slug), meta.status.value]
         if wide:
             cells += [_cell(meta.branch), _format_instant(meta.created)]
         cells += [_format_instant(meta.concluded), _pr_cell(meta.pr)]

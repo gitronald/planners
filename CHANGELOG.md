@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-29
+
+### Added
+
+- The index links each open plan's copy on its feature branch. A plan that is
+  `active`, `implemented`, or `blocked` and records a `branch` gets a `[branch]`
+  link after its title, to the plan file on that branch on GitHub, where its Log
+  and Handoff are current while it is open. The links are written only when
+  `origin` is a repository on github.com, and are built from the frontmatter and
+  `origin`'s URL (SSH and HTTPS forms give one lower-cased `owner/repo`), so
+  every clone generates the same index. A repo with open plans regenerates its
+  index once under this release (`planners index .`); until every clone runs
+  it, `validate` in a clone on the other release reads the index as stale.
+- `planners list` prints a repo's plans in the terminal: number, status, branch,
+  and title, in the index's order. It lists open plans (`active`, `implemented`,
+  `blocked`, and `draft`) unless `-s <status>` (repeatable) or `-s all` says
+  otherwise, takes a repo path like `index`, and prints the plan records as a JSON
+  array with `--json`. It only reads, and shows the plan files in the current
+  checkout.
+
+### Changed
+
+- `planners -V` is the short form of `--version`. `-v` is no longer accepted.
+- The `planners` rule says where a note for another plan goes: a feature branch
+  edits only its own plan, and the note is logged in the writing plan or where the
+  other plan lives.
+
 ## [0.19.1] - 2026-11-20
 
 ### Changed

@@ -34,8 +34,10 @@ __all__ = [
     "classify",
     "effects",
     "gh_hosts",
+    "github_slug",
     "redact_url",
     "url_host",
+    "url_slug",
 ]
 
 # The per-clone override: `git config planners.remoteKind single-branch`.
@@ -93,6 +95,10 @@ _USERINFO = re.compile(r"^(?P<scheme>[a-z][a-z0-9+.-]*://)(?P<userinfo>[^@/]*)@"
 # Schemes whose userinfo is a credential, even with no password part: a token
 # often stands alone as the user, as in `https://<token>@host/...`.
 _CREDENTIAL_SCHEMES = ("http://", "https://", "ftp://", "ftps://")
+# What follows the host of a `scheme://` URL: an optional port, then the path.
+_URL_PATH = re.compile(r"^(?::\d*)?/(?P<path>.*)$")
+# One segment of `owner/repo`, as GitHub allows it.
+_SLUG_PART = re.compile(r"^[A-Za-z0-9._-]+$")
 # A Windows drive path (`C:\\repo`, `C:/repo`), which the scp pattern would read
 # as host `c`; git itself treats a one-letter "host" this way.
 _DRIVE = re.compile(r"^[a-z]:[\\/]", re.I)
@@ -127,6 +133,37 @@ def url_host(url: str) -> str | None:
         if match:
             return match.group("host").strip("[]").lower()
     return None
+
+
+def url_slug(url: str) -> str | None:
+    """The ``owner/repo`` path of a git remote URL, lower-cased, or ``None``.
+
+    The scp-like, ``ssh://``, and ``https://`` forms of one repository give one
+    slug: a user, a credential, a port, a trailing ``.git``, and a trailing
+    slash are dropped. GitHub reads owner and repository names without regard
+    to case, so the slug is lower-cased; two clones whose URLs differ only in
+    case then agree. A local path, or a path that is not exactly two segments,
+    has no slug. The host is not looked at: :func:`github_slug` decides whether
+    the remote is one to link to.
+    """
+    url = url.strip()
+    if url_host(url) is None:
+        return None
+    if match := _URL.match(url):
+        rest = _URL_PATH.match(url[match.end() :])
+        path = rest.group("path") if rest else None
+    elif match := _SCP.match(url):
+        path = url[match.end() :]
+    else:
+        path = None
+    if path is None:
+        return None
+    parts = path.strip("/").removesuffix(".git").split("/")
+    if len(parts) != 2 or not all(_SLUG_PART.match(part) for part in parts):
+        return None
+    if any(part.strip(".") == "" for part in parts):
+        return None
+    return "/".join(parts).lower()
 
 
 def redact_url(url: str) -> str:
@@ -289,6 +326,35 @@ def classify(root: Path) -> Remote:
     if host in _OTHER_FORGE:
         return Remote(RemoteKind.other_forge, url, host, "host table", note)
     return Remote(RemoteKind.bare, url, host, "unknown host", note)
+
+
+def github_slug(root: Path) -> str | None:
+    """``owner/repo`` when ``origin`` is a repository on github.com, else ``None``.
+
+    The index links each open plan's feature-branch copy from this, so it has to
+    come out the same in every clone of a repo: a desktop's SSH remote, another
+    host's HTTPS one, and the ``https://github.com/<owner>/<repo>`` a CI checkout
+    sets all give one slug (see :func:`url_slug`).
+
+    ``None`` unless the kind is ``github`` (an override to another kind turns the
+    links off with it) and the host is github.com itself. A GitHub Enterprise
+    host is left out: it is ``github`` only on a machine whose ``gh`` knows it,
+    so its links would come and go between clones. When an override decided the
+    kind, :func:`classify` left an SSH alias unresolved, and it is resolved here.
+    """
+    origin = classify(root)
+    if origin.kind is not RemoteKind.github or not origin.url:
+        return None
+    host = origin.host
+    if host is not None and not _on_github(host) and _is_ssh(origin.url):
+        host = _ssh_hostname(root, host)
+    if host is None or not _on_github(host):
+        return None
+    return url_slug(origin.url)
+
+
+def _on_github(host: str) -> bool:
+    return host == _GITHUB or host in _GITHUB_ALIASES
 
 
 def effects(kind: RemoteKind) -> list[str]:

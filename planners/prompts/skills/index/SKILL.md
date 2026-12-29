@@ -39,6 +39,13 @@ concluded datetime, PR number, and plan number, each descending. A plan with no
 concluded datetime or no PR sorts after one that has it. Empty cells render as
 an em-dash.
 
+The Plan cell links the plan file in this checkout. When `origin` is a
+repository on github.com, a plan that is `active`, `implemented`, or `blocked`
+and records a `branch` also gets a `[branch]` link to its file on that branch,
+where its Log and Handoff are current while it is open. A repo with no `origin`,
+or one on another host, gets no such links. Changing `origin` (adding one,
+moving to a fork) therefore changes the index: regenerate it.
+
 In a repo with no `.planners/plans/` directory the generator writes nothing and
 prints `no .planners/plans/; nothing to index`, so the `post-merge` hook leaves
 a repo that has no plans yet clean. `{cli} add` writes the index along with the

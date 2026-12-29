@@ -22,8 +22,8 @@ that is always loaded, and `{cli} rule planners` prints this one on demand.
 `{cli}` refuses to run outside a git repository: the command exits 1 and changes nothing.
 That is not a broken install, and `{cli} install --force` is refused the same way, so there
 is nothing to repair. Work from a repository, or run `git init` first. `skill`, `doc`,
-`rule`, `schema`, `validate`, `permissions`, and `--help` run anywhere, and `index`, `base`,
-and `remote` check the path they are given.
+`rule`, `schema`, `validate`, `permissions`, and `--help` run anywhere, and `index`, `list`,
+`base`, and `remote` check the path they are given.
 
 ## Storage layout
 
@@ -37,12 +37,23 @@ Plans live under **`.planners/`** at the repo root (git-tracked despite the lead
 Identity (`id`/`slug`) validates against the **directory name**. Regenerate the index with
 `{cli} index .` after changes; never hand-edit `.planners/README.md`. Human-authored docs
 live in `docs/` — a curated `docs/README.md` landing page, never a generated plan table.
+To look plans up in a terminal, `{cli} list` prints the open ones (`-s all` for every plan).
 
 `{cli} validate` fails when the tracked index disagrees with the plan frontmatter, so an
 edit that changes a plan's title, status, `concluded`, or `pr` must be committed together
 with a refreshed index. The lifecycle commands refresh and commit it themselves, and `log`
 repairs a stale one it finds; after a hand edit to frontmatter, or a merge you resolved by
 hand, run `{cli} index .` before committing (`validate --no-index` skips the comparison).
+
+The index's Plan cell links the plan file as the checkout has it. While a plan is open, its
+live copy is on its feature branch: the Log, the Handoff, and the status changes land there,
+and the mainline's copy is stale until the merge. So a plan that is `active`, `implemented`,
+or `blocked` and records a `branch` gets a second link, `[branch]`, to the plan file on that
+branch on GitHub. It shows the branch as pushed, not an unpushed edit, and is a 404 between
+the activation commit and the branch's first push. The links are written only when `origin`
+is a repository on github.com (`{cli} remote` reports `github`), and are built from the
+frontmatter and `origin`'s URL alone, so every clone of the repo generates the same index.
+A fork's clone links the fork, where its branches are.
 `install` marks the index `merge=union` and wires a `post-merge` hook that regenerates it
 after a clean local merge and puts the repair **into the merge commit** while that commit is
 still local (it is left as an uncommitted change otherwise, and the hook says why); the `index`
@@ -264,6 +275,12 @@ what was planned; the Log records what actually happened. Both are valuable.
 **Handoff is the one exception.** It is rewritten in place, because it describes the present
 and the Log keeps the history. The generated Status column of a subplan table is rewritten by
 `{cli} subplans`, never by hand.
+
+**A feature branch edits only its own plan.** A note for another plan goes in the writing
+plan's Log with a pointer to the other plan, or is logged where the other plan lives: its
+own worktree if it has one, else the mainline (`{cli} log {NNN}`). The other plan gains
+entries there while the branch is open, and an entry added to its file on the branch
+conflicts with them at the merge.
 
 ## Commits
 
