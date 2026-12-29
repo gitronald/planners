@@ -99,6 +99,7 @@ planners finish <NNN> --print-merge      # print the merge command for the sessi
 planners retire <NNN>                    # close a plan as retired (--into <NNN>: where the work went)
 planners add <slug> --parent <NNN> --nested   # scaffold a nested subplan under an umbrella (--needs <letter>: what it depends on)
 planners subplans <NNN>                  # list nested subplans; fail if the umbrella's table disagrees
+planners list                            # print the open plans as a table (-s <status> or -s all for others, --json); reads only
 planners review                          # report what changed around each open plan (-s all, --json); reads only
 planners base                            # print the repo's mainline branch (--all: every one)
 planners remote                          # classify origin (github, single-branch, other-forge, bare, none) and what changes
@@ -114,8 +115,8 @@ planners permissions --level assist      # print an automation-level permission 
 
 > **Run it inside a git repository.** Outside one, every command exits 1 and changes nothing,
 > including `install` in all its forms. `skill`, `doc`, `rule`, `schema`, `validate`,
-> `permissions`, and `--help` run anywhere, and `index`, `base`, and `remote` check the path
-> they are given.
+> `permissions`, and `--help` run anywhere, and `index`, `list`, `base`, and `remote` check
+> the path they are given.
 
 > **Plan commits land on the mainline.** `add`, `finalize`, and `activate` refuse to commit when `HEAD` is off it,
 > so a plan is recorded on the mainline even if the feature branch never merges. The accepted set is

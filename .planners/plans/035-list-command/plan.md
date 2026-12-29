@@ -104,3 +104,4 @@ plan  status   branch                title
   - Base: `dev` at `dc0707b`
   - Worktree: `.worktrees/035-list-command`
   - PR: pending
+- **2026-12-29T13:51:06-08:00** — Added `planners list` with its tests, after moving the `--status` parsing out of `review` into a helper both commands call; the review tests pass unedited. The `planners` rule now names `list` among the commands that check the path they are given, and points to it for lookups. The full suite (925 tests), ruff, and pyrefly passed on this change. The activation commit had to be made with the repo's own version (`uv run planners`): the installed 0.19.1 renders the index without the branch links added since, and the validate hook rejects that.

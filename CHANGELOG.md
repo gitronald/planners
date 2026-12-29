@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   every clone generates the same index. A repo with open plans regenerates its
   index once under this release (`planners index .`); until every clone runs
   it, `validate` in a clone on the other release reads the index as stale.
+- `planners list` prints a repo's plans in the terminal: number, status, branch,
+  and title, in the index's order. It lists open plans (`active`, `implemented`,
+  `blocked`, and `draft`) unless `-s <status>` (repeatable) or `-s all` says
+  otherwise, takes a repo path like `index`, and prints the plan records as a JSON
+  array with `--json`. It only reads, and shows the plan files in the current
+  checkout.
 
 ### Changed
 

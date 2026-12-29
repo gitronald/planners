@@ -22,8 +22,8 @@ that is always loaded, and `{cli} rule planners` prints this one on demand.
 `{cli}` refuses to run outside a git repository: the command exits 1 and changes nothing.
 That is not a broken install, and `{cli} install --force` is refused the same way, so there
 is nothing to repair. Work from a repository, or run `git init` first. `skill`, `doc`,
-`rule`, `schema`, `validate`, `permissions`, and `--help` run anywhere, and `index`, `base`,
-and `remote` check the path they are given.
+`rule`, `schema`, `validate`, `permissions`, and `--help` run anywhere, and `index`, `list`,
+`base`, and `remote` check the path they are given.
 
 ## Storage layout
 
@@ -37,6 +37,7 @@ Plans live under **`.planners/`** at the repo root (git-tracked despite the lead
 Identity (`id`/`slug`) validates against the **directory name**. Regenerate the index with
 `{cli} index .` after changes; never hand-edit `.planners/README.md`. Human-authored docs
 live in `docs/` — a curated `docs/README.md` landing page, never a generated plan table.
+To look plans up in a terminal, `{cli} list` prints the open ones (`-s all` for every plan).
 
 `{cli} validate` fails when the tracked index disagrees with the plan frontmatter, so an
 edit that changes a plan's title, status, `concluded`, or `pr` must be committed together
