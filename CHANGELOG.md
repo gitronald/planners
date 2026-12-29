@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-29
+
 ### Added
 
 - The index links each open plan's copy on its feature branch. A plan that is
