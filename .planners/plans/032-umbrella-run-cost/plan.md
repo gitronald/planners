@@ -143,3 +143,4 @@ easy to miss or the step is awkward. The rest are things the text does not cover
   - Base: `dev` at `5aad9ee`
   - Worktree: `.worktrees/032-umbrella-run-cost`
   - PR: pending
+- **2026-12-30T14:24:07-08:00** — Run as a pipeline. No review or close was named, so the defaults apply: one full review by a worker that did not write the code, a stop for the owner's approval, then the close through the PR into dev. Open questions 1 to 3 were not answered before the start; the work takes a reversible default for each and lists it in the Handoff for that stop.
