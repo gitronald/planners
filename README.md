@@ -51,7 +51,15 @@ These tools can be used manually via CLI commands, but they are largely intended
    non-empty flow-style `repos` list, is left alone, and its hook rows say to add the
    entries by hand.
 
-   The install, check, and print commands (`install`, `skill`, `rule`, `permissions`)
+   Run `planners install` without a skill name: the form that takes one leaves out the
+   hooks and the `.gitattributes` line, and a later global install does not remove the
+   local files it wrote.
+
+   `planners uninstall` lists the generated files it would remove and exits 1, and `--yes`
+   removes them. With nothing to remove it says so and exits 0. It leaves the hooks and the
+   `.gitattributes` line in place.
+
+   These commands (`install`, `uninstall`, `skill`, `doc`, `rule`, `permissions`)
    come from [pkgskills](https://pypi.org/project/pkgskills/), which planners
    declares itself to as a host.
 
@@ -60,8 +68,12 @@ These tools can be used manually via CLI commands, but they are largely intended
    and prints `planners install` as the repair. The install treats those files as
    generated, which has two effects:
    - It overwrites edits made to them. Their stamp said not to edit them.
-   - A global install removes the repo's local copies. If the repo tracks `.claude/`, the
-     removals show as deletions in `git status`.
+   - A global install removes the repo's local rules and its local Codex skill stub. It
+     keeps the local Claude Code skill stub, which the global one takes precedence over. If
+     the repo tracks `.claude/` or `.agents/`, the removals show as deletions in `git status`.
+     It does not update the stub it keeps, so when a release changes the stub,
+     `install --check` reads `drifted` for it and exits 1. Run
+     `planners uninstall --local --yes` to remove a local stub the repo does not need.
 
    `--force` is still needed for a file it does not recognize as generated: one with no
    stamp, another package's stamp, an altered stamp, or the stamp of a release before
@@ -94,7 +106,7 @@ planners implemented <NNN>               # mark pushed work implemented, log it,
 planners log <NNN> "<note>"              # append a Log entry stamped from the clock, and commit (- reads stdin)
 planners block <NNN>                     # mark a draft or active plan blocked, refresh the index, and commit
 planners conclude <NNN>                  # close a plan as done: concluded from git, null fields, index, commit
-planners finish <NNN>                    # after the merge: remove the worktree, pull, delete the branch, re-point hooks
+planners finish <NNN>                    # after the merge: remove the worktree, pull, delete the branch, re-point hooks (runs from the worktree too)
 planners finish <NNN> --print-merge      # print the merge command for the session to run; changes nothing
 planners retire <NNN>                    # close a plan as retired (--into <NNN>: where the work went)
 planners add <slug> --parent <NNN> --nested   # scaffold a nested subplan under an umbrella (--needs <letter>: what it depends on)
@@ -110,11 +122,12 @@ planners skill <name>                    # print a bundled skill body
 planners doc <name>                      # print a bundled reference document (--list names them)
 planners rule <name>                     # print a bundled convention rule body
 planners install                         # install holder + rule + repo hook + merge attr (--local: per-repo)
+planners uninstall                       # list the generated files it would remove (--yes removes them; --local: per-repo)
 planners permissions --level assist      # print an automation-level permission profile (--apply to write it)
 ```
 
 > **Run it inside a git repository.** Outside one, every command exits 1 and changes nothing,
-> including `install` in all its forms. `skill`, `doc`, `rule`, `schema`, `validate`,
+> including `install` and `uninstall` in all their forms. `skill`, `doc`, `rule`, `schema`, `validate`,
 > `permissions`, and `--help` run anywhere, and `index`, `list`, `base`, and `remote` check
 > the path they are given.
 

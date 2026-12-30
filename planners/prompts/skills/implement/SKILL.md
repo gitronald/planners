@@ -112,7 +112,10 @@ kind is wrong for this repo, commit `.planners/config.toml` with `kind = "<kind>
 `[remote]` (for every clone), or set `git config planners.remoteKind <kind>` (this
 clone only, and it wins).
 
-`start` ends by naming the worktree. **Run the remaining steps from inside it.**
+`start` ends by naming the worktree. **Run the remaining steps in it, through a
+subshell** (`(cd .worktrees/<NNN>-<slug> && ...)`), so the shell stays on the main
+checkout. The session that implements a plan often closes it too, and the close
+starts there.
 
 ### 3. Implement
 

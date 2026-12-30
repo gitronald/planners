@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-30
+
+### Added
+
+- `planners uninstall` removes the files `planners install` generated, at one
+  location (`--global`, the default, or `--local`). Without `--yes` it lists what it
+  would remove and exits 1, or exits 0 when there is nothing to remove. The pre-commit
+  hooks and the `.gitattributes` line are left in place. Like `install`, it refuses to
+  run outside a git repository.
+
+### Changed
+
+- Requires pkgskills 0.9.1. A global install keeps a repo's local Claude Code skill
+  stub, which the global one takes precedence over, and does not update it. It still
+  removes the repo's local rules and its local Codex skill stub, unless an install with
+  a skill name wrote them.
+- `planners install` accepts a skill name, and `planners install planners` writes the
+  skill stubs and both rules but not the hooks or the `.gitattributes` line. The
+  install without a name is the supported form.
+- `planners finish` runs from inside the plan's worktree: it moves to the main checkout
+  before it removes anything, where it used to stop. It still stops when it runs from the
+  environment installed in that worktree, and prints the command to run instead.
+- The `close` skill and the convention rule say that the session runs the cleanup itself
+  and does not end its turn by handing `planners finish` to the user.
+- The `implement` skill reaches the plan's worktree through a subshell, as `close` and
+  `pipeline` do, so a session that goes on to close the plan is on the main checkout.
+
 ## [0.20.0] - 2026-12-29
 
 ### Added
