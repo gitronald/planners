@@ -164,6 +164,9 @@ easy to miss or the step is awkward. The rest are things the text does not cover
 - **2026-12-30T14:42:00-08:00** — `planners implemented` on an umbrella now warns when a nested subplan is `draft`, `active`, or `blocked`, and marks the plan all the same. A subplan file that cannot be read gets a warning too.
 - **2026-12-30T14:42:28-08:00** — Wrote the text for decisions 3, 4, and 5 into the rule and the `add`, `implement`, and `update` skills. The step that opens the Handoff's next line is shown as `**Next:** ` and the subplan's reference, the form the reminder reads.
 - **2026-12-30T14:43:06-08:00** — Read the diff back against the plan. One fault found and corrected, with a test: `--finish --commit` on a subplan that `--set` had marked `done` dropped the note and said it was already written. It now writes the entry unless the subplan's Log has gained one since `HEAD`.
+- **2026-12-30T14:43:50-08:00** — Ran the full checks at `8a22901`, with `dev` unmoved since the activation, so there was no base to merge.
+  - `ruff format --check`, `ruff check`, `pyrefly check`, `planners validate .`, and `pytest` all exit 0: 1025 tests, coverage 95.6%.
+  - Not verified: listed in the Handoff.
 
 ## Handoff
 
