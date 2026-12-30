@@ -9,11 +9,13 @@ from planners.subplans import (
     SubplanError,
     SubplanMetadata,
     check_set,
+    handoff_next,
     is_subplan_filename,
     phases,
     render_order,
     render_subplan,
     table_disagreements,
+    table_note,
     write_table,
 )
 
@@ -404,3 +406,57 @@ def test_write_table_appends_a_row_ahead_of_a_blank_line_before_the_end() -> Non
         "| [b](subplans/b-step-b.md) | step-b | draft |  |\n"
         f"\n{TABLE_END}\n" in out
     )
+
+
+_NOTED = (
+    f"## Plan\n\n{TABLE_START}\n| Subplan | Status | Note |\n|---|---|---|\n"
+    f"| [a](subplans/a-look.md) | blocked | question 2, x \\| y |\n| b | draft |\n"
+    f"{TABLE_END}\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "letter", "note"),
+    [
+        (_NOTED, "a", "question 2, x | y"),
+        (_NOTED, "b", ""),
+        (_NOTED, "c", ""),
+        (_NOTED.replace("Note", "Scope"), "a", ""),
+        (f"{TABLE_START}\n{TABLE_END}\n", "a", ""),
+        ("## Plan\n", "a", ""),
+    ],
+)
+def test_table_note_reads_the_note_column(text: str, letter: str, note: str) -> None:
+    assert table_note(text, letter) == note
+
+
+@pytest.mark.parametrize(
+    ("handoff", "letter"),
+    [
+        ("**Next:** `012b`, because `012c` rests on it.", "b"),
+        ("Next is 12c.", "c"),
+        ("Next: `c`", "c"),
+        ("The next one is [c](subplans/c-step-c.md).", "c"),
+        ("Subplan b is next.", "b"),
+        ("With 012b done, the next is\nc-step-c, which is short.", "c"),
+        # The first list item that has both settles it.
+        ("- The next session reads the Log.\n- Next: 012b\n- Then next: 012c", "b"),
+        # Not a subplan of this umbrella, or not named as next.
+        ("Next: 012z", ""),
+        ("Next: 013b", ""),
+        ("012b is done.\n\nThe next step is the review.", ""),
+        ("```\nNext: 012b\n```", ""),
+        ("Nothing is left.", ""),
+    ],
+)
+def test_handoff_next_reads_the_subplan_named_as_next(
+    handoff: str, letter: str
+) -> None:
+    subs = [_sub("b"), _sub("c")]
+    text = f"## Log\n\nNext: 012c\n\n## Handoff\n\n{handoff}\n\n## Retrospective\n"
+    assert handoff_next(text, "012", subs) == letter
+
+
+def test_handoff_next_without_a_handoff_or_subplans() -> None:
+    assert handoff_next("## Log\n\nNext: 012b\n", "012", [_sub("b")]) == ""
+    assert handoff_next("## Handoff\n\nNext: 012b\n", "012", []) == ""

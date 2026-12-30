@@ -133,8 +133,8 @@ checkout. A brief is not always obeyed.
 **2. Work, on an umbrella.** `{cli} subplans {NNN}` prints the execution order.
 Give each subplan its own worker, one at a time in that order, and run
 `{cli} subplans {NNN}` after each. A subplan's brief follows *Implementing one
-nested subplan* in `implement` and stops after the subplan's Log entry and
-`{cli} subplans {NNN} --set <letter>=done`. The first one also opens the draft
+nested subplan* in `implement` and stops after `{cli} subplans {NNN} --finish
+<letter>`, the commit that carries it, and the push. The first one also opens the draft
 PR (`implement` step 4). The last one also covers the merge of the base, the
 final checks, and step 5. A `blocked` subplan does not stop the run: a subplan
 that needs it waits with it, and the rest go on.

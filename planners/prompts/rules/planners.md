@@ -214,8 +214,9 @@ by hand when made by mistake.
 
 - **The subplan's frontmatter is the status of record** (`status`, `branch`, with `pr`,
   `needs`, and `moved_to` optional), and the umbrella's table is generated from it:
-  `{cli} subplans <NNN> --set <letter>=<status>` changes one and regenerates the other in
-  the same step, and `{cli} subplans <NNN>` checks the two. The table's Note column stays
+  `{cli} subplans <NNN> --start <letter>` and `--finish <letter>` take one through its work,
+  `--set <letter>=<status>` makes every other status change, and `{cli} subplans <NNN>`
+  checks the two. Each regenerates the table in the same step. The table's Note column stays
   hand-written. A subplan has no `id`, so it is outside the index and `validate`
   (`validate --subplans` opts in).
 - **Letters are fixed once assigned** and follow creation order; **an empty `branch` means
@@ -323,10 +324,12 @@ the entry. A `finalize` that numbers more than one plan writes the range and the
 `plan [add]: {NNN}-{MMM} (<n> plans)`. `review --commit` writes the count alone,
 `plan [review]: <n> plans`.
 
-A command that commits writes its own subject. Two steps leave the commit to the session, and
+A command that commits writes its own subject: `subplans --start` writes
+`plan [activate]: {NNN}<letter> - <step>`, and `subplans --finish --commit` writes
+`plan [log]: {NNN}<letter> - <step>`. Two steps leave the commit to the session, and
 the skill that describes each gives the subject to write: `add --no-commit` followed by the
-body (`plan [add]: {NNN} - <slug>`), and a nested subplan marked `active` with
-`subplans --set` (`plan [activate]: {NNN}<letter> - <step>`). The same holds for a commit the
+body (`plan [add]: {NNN} - <slug>`), and a nested subplan set to `blocked` with
+`subplans --set` (`plan [block]: {NNN}<letter> - <step>`). The same holds for a commit the
 tool attempted and git refused, where its error names the subject. Do not write a plan subject
 anywhere else, and do not imitate the form in other commits.
 

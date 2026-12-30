@@ -152,3 +152,10 @@ easy to miss or the step is awkward. The rest are things the text does not cover
   - The base has not moved since the activation. The suite passes there: 940 tests, coverage 95%.
   - Open questions, with the default taken for each: (1) `--finish --commit` keeps the `plan [log]` subject, which exists already; (2) `--finish` reminds and does not refuse, as decision 3 says; (3) the skill says that a run of more than a few subplans should stop at a boundary, with no fixed number, as decision 4 says.
 - **2026-12-30T14:27:28-08:00** — PR opened: https://github.com/gitronald/planners/pull/95
+- **2026-12-30T14:31:27-08:00** — Added `planners subplans <N> --start <letter>` and `--finish <letter>` (decision 1), with the refusal of a `blocked` subplan (decision 5) and the Handoff reminder (decision 3).
+  - Departures: the commands' text is in the same commit as the commands, not in a commit ahead of them, so the skills never describe a command that does not exist. The order of the plan's steps 2 to 4 changes with it.
+  - Added beyond the spec: `--start` refuses under an umbrella that is not `active`, and on a branch other than the one the umbrella or the subplan records. The main checkout's copy of the umbrella reads `active` too, so without the check a session there would commit the change to the mainline.
+  - Added beyond the spec: `--start` on a subplan that `--set` made `active`, uncommitted, makes the commit. It is the way past a refusal when the user says to, and no session writes a `plan [activate]` subject by hand any more.
+  - Added beyond the spec: `--finish` takes `--allow-local-paths`, since it shares the refusal `log` has.
+  - A `retired` subplan in `needs` counts as not `done`, as the plan words it, and the refusal says to take it out of the `needs:` line.
+  - The reminder reads the first list item or paragraph of the Handoff that has the word "next" and a subplan's reference. A wording it does not read gives no reminder.

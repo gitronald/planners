@@ -238,16 +238,19 @@ to create.
    first (the steps above). Work in the umbrella's worktree, on its branch.
 2. **Check what it needs.** `{cli} subplans 012` prints each subplan's `needs`.
    A subplan whose needs are not `done` waits, unless the user says otherwise.
-3. **Mark it active, and commit that.**
+3. **Start it**, from the umbrella's worktree:
 
    ```bash
-   {cli} subplans 012 --set d=active
-   git add .planners/plans/012-<slug>/ && git commit -m "plan [activate]: 012d - <step>"
+   {cli} subplans 012 --start d
    ```
 
-   `--set` changes the subplan's frontmatter and regenerates the umbrella's
-   table in the same step, so the two cannot be updated apart. Never edit the
-   table's Status column by hand.
+   It sets the subplan `active`, regenerates the umbrella's table, and commits
+   both as `plan [activate]: 012d - <step>`. It refuses while a subplan in
+   `needs` is not `done`, and while the subplan is `blocked`, when it prints the
+   table's Note. When the user says to start one anyway, or a subplan that was
+   under way comes back from `blocked`, run `{cli} subplans 012 --set d=active`
+   first: `--start` then commits that change. Never edit the table's Status
+   column by hand.
 4. **Re-read the subplan against the branch as it stands.** Subplans are written
    together, before any of them runs, so the later ones go stale as the earlier
    ones land: names that have changed, numbers that have moved, work that is no
@@ -256,14 +259,25 @@ to create.
 5. **Do the work**, committing in logical chunks. A subplan with a `branch` of
    its own works on that sub-branch, in its own worktree, and merges back into
    the umbrella's branch with `--no-ff`.
-6. **Close it when its own work is finished**, not when the effort is: append
-   its Log entry with `{cli} log 012d -` (the note on stdin), then
-   `{cli} subplans 012 --set d=done`. The command stamps the entry from the
-   clock, as it does every Log entry, and the headings the `add` skill suggests
-   go inside it as nested lines. Mark it done only when
-   its checks ran and passed. A step waiting on a person is `blocked`, with what
-   it waits on in the table's Note column. A step that lands through a PR of its
-   own (its `pr:` is set) is marked `{cli} implemented 012d` when that PR is
-   ready for review, which writes its status and Log entry, regenerates the
-   umbrella's table, and takes that PR out of draft; it is set `done` once the
-   PR merges.
+6. **Finish it when its own work is finished**, not when the effort is, with its
+   Log entry on stdin:
+
+   ```bash
+   {cli} subplans 012 --finish d <<'EOF'
+   <sentence>
+   - <heading>: <detail>
+   EOF
+   ```
+
+   It stamps the entry from the clock, sets the subplan `done`, and
+   regenerates the umbrella's table. The headings the `add` skill suggests go
+   inside the entry as nested lines. It leaves the plan files uncommitted and
+   prints the `git add` line for them: run it before the last commit of the
+   work, so the entry rides with the change it describes. `--commit` commits
+   them alone, as `plan [log]: 012d - <step>`, for a subplan whose work is
+   already committed or changed no file. Finish it only when its checks ran
+   and passed. A step waiting on a person is `blocked`, with what it waits on
+   in the table's Note column. A step that lands through a PR of its own (its
+   `pr:` is set) is marked `{cli} implemented 012d` when that PR is ready for
+   review, which writes its status and Log entry, regenerates the umbrella's
+   table, and takes that PR out of draft; it is finished once the PR merges.

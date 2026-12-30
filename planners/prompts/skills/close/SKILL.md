@@ -66,8 +66,9 @@ It exits non-zero and lists every subplan that is `draft`, `active`,
 with the subplan frontmatter. Refuse to close while it fails. Resolve each listed
 subplan by finishing it or moving it:
 
-- **Finished** — its checks ran and passed, its Log entry is written, and
-  `{cli} subplans {NNN} --set <letter>=done` records it.
+- **Finished** — its checks ran and passed, and
+  `{cli} subplans {NNN} --finish <letter>` records it, with its Log entry on
+  stdin.
 - **Moved** — a step that waits on people (a decision, a manual check, someone
   else's input) often outlasts the code and is carried to a follow-up plan. Its
   subplan closes as `retired` with `moved_to`:

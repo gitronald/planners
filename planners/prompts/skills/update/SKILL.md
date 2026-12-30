@@ -36,11 +36,15 @@ A reference with a letter that matches no plan directory (e.g. `012d`) names a
 go through `{cli} subplans`, not a hand edit:
 
 ```bash
-{cli} subplans 012 --set d=active     # or blocked, done, ...
+{cli} subplans 012 --start d          # draft to active, committed
+{cli} subplans 012 --finish d         # to done, with its Log entry on stdin
+{cli} subplans 012 --set d=blocked    # every other change of status
 ```
 
-That changes the subplan's frontmatter, which is the status of record, and
-regenerates the umbrella's table in the same step. Several `--set` options are
+Each changes the subplan's frontmatter, which is the status of record, and
+regenerates the umbrella's table in the same step. `--start` commits both files.
+`--finish` leaves them to ride with the last commit of the work, unless
+`--commit` is given. `--set` commits nothing. Several `--set` options are
 applied together or not at all, and a file with no frontmatter is refused
 rather than given one. The subplan's log entries go in its own `## Log`.
 `retire`, `set-pr`, and `implemented` take the lettered reference directly
@@ -77,7 +81,8 @@ it, and on a `single-branch` remote only uncommitted changes are checked.
 `{cli} activate {NNN}` on the feature branch. The return from `implemented` is
 not guarded, and it logs a short `Reactivated` entry rather than a second
 activation entry. A nested subplan returns with
-`{cli} subplans {NNN} --set <letter>=active`.
+`{cli} subplans {NNN} --set <letter>=active`, and `--start <letter>` then commits
+the change.
 
 One reactivation covers the whole review round. A further change asked for on
 a plan that is already `active` is a commit, a push, and a Log entry, with no
@@ -147,9 +152,11 @@ decision, a manual check, access only they have. It is an open state, so
   what it waits on in the Note column of its row in the umbrella's table, by
   hand: the command writes the Status column and no other. When the wait is a
   question, put it in the umbrella's `## Handoff` as well. Commit
-  `plan [block]: {NNN}<letter> - <step>`. When the wait is over,
-  `--set <letter>=active` resumes it, and the Note is cleared by hand.
-  `activate` does not take a nested subplan.
+  `plan [block]: {NNN}<letter> - <step>`. When the wait is over, clear the Note by
+  hand and set the status back: `--set <letter>=draft` for a subplan that had not
+  started, which `--start` then takes, or `--set <letter>=active` for one that
+  was under way, whose change `--start` commits. `activate` does not take a
+  nested subplan.
 
 **Retire** — run `{cli} retire {NNN}`, with `--into <NNN>` when the work moved
 to another plan and `--note "<sentence>"` for why. It sets `status: retired`,

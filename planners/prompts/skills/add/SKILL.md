@@ -198,10 +198,12 @@ Run three tests over the subplans together, and change the split where one fails
 
 A subplan's Log entry is written like any other, with `{cli} log
 {NNN}<letter> -` and the note on stdin, which stamps it from the clock. The
-first line is the entry's sentence and each later line nests under it, so the
-headings below go in as `- ` lines. These headings go inside the entry. They
-are a suggestion, not a schema. Each has earned its place by being the thing a
-later session went looking for:
+entry that closes it goes to `{cli} subplans {NNN} --finish <letter>` in the
+same form, which sets the subplan `done` in the same step. The first line is the
+entry's sentence and each later line nests under it, so the headings below go in
+as `- ` lines. These headings go inside the entry. They are a suggestion, not a
+schema. Each has earned its place by being the thing a later session went
+looking for:
 
 | Heading | Holds |
 |---|---|

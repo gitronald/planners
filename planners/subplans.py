@@ -24,7 +24,11 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from planners.body import fenced_lines, insert_after_first_subsection
+from planners.body import (
+    fenced_lines,
+    insert_after_first_subsection,
+    section_span,
+)
 from planners.metadata import Status, extract_title
 from planners.utils import parse_frontmatter, split_frontmatter
 
@@ -36,11 +40,13 @@ __all__ = [
     "SubplanError",
     "SubplanMetadata",
     "check_set",
+    "handoff_next",
     "is_subplan_filename",
     "phases",
     "render_order",
     "render_subplan",
     "table_disagreements",
+    "table_note",
     "write_table",
 ]
 
@@ -70,6 +76,8 @@ _AFTER_SPEC = ("Log", "Handoff", "Retrospective")
 _PLAN_REF_RE = re.compile(r"^\d+[a-z]?$")
 _LINK_RE = re.compile(r"^\[([^\]]*)\]\([^)]*\)$")
 _CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
+# A list item's marker, with the indent ahead of it.
+_ITEM_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 
 
 class SubplanError(ValueError):
@@ -406,6 +414,72 @@ def table_disagreements(text: str, subplans: list[SubplanMetadata]) -> list[str]
     for letter in sorted(set(table.rows) - set(by_letter)):
         problems.append(f"{letter}: the table has a row with no subplan file")
     return problems
+
+
+def table_note(text: str, letter: str) -> str:
+    """What the umbrella's table says in the Note column of ``letter``'s row.
+
+    Empty when the table, its Note column, or the row is missing.
+    """
+    table = _find_table(text)
+    if table is None or table.header is None or letter not in table.rows:
+        return ""
+    names = [cell.lower() for cell in _cells(table.lines[table.header])]
+    cells = _cells(table.lines[table.rows[letter]])
+    if "note" not in names or names.index("note") >= len(cells):
+        return ""
+    return cells[names.index("note")].replace("\\|", "|")
+
+
+def handoff_next(text: str, number: str, subplans: Sequence[SubplanMetadata]) -> str:
+    """The letter of the subplan that the umbrella's Handoff names as next, or ``""``.
+
+    The rule asks for a line such as ``**Next:** `012d`, because ...``. What is
+    read is a little wider: in the first list item or paragraph of the Handoff that
+    has both the word "next" and a subplan, the first subplan after that word, or
+    failing that the last one before it. A subplan is named by its reference
+    (``012d``), its letter in backticks or as a link's text, the words ``subplan
+    d``, or its file's name. This serves a reminder, so a wording it misses costs
+    nothing but the reminder.
+    """
+    span = section_span(text, "Handoff")
+    if span is None:
+        return ""
+    names = "|".join(re.escape(f"{sub.letter}-{sub.step}") for sub in subplans)
+    named = re.compile(
+        rf"\b0*{int(number)}([a-z])\b"
+        r"|`([a-z])`"
+        r"|\[`?([a-z])`?\]\("
+        r"|\b(?i:subplan) ([a-z])\b" + (rf"|\b({names})\b" if names else ""),
+    )
+    letters = {sub.letter for sub in subplans}
+
+    lines = text.splitlines()[span[0] + 1 : span[1]]
+    blocks: list[list[str]] = [[]]
+    for line, fenced in zip(lines, fenced_lines(lines), strict=True):
+        if fenced or not line.strip():
+            blocks.append([])
+            continue
+        if _ITEM_RE.match(line):
+            blocks.append([])
+        blocks[-1].append(line.strip())
+
+    for block in blocks:
+        joined = " ".join(block)
+        word = re.search(r"\bnext\b", joined, re.IGNORECASE)
+        if word is None:
+            continue
+        found = [
+            (match.start(), next(group for group in match.groups() if group)[0])
+            for match in named.finditer(joined)
+        ]
+        found = [(at, letter) for at, letter in found if letter in letters]
+        after = [letter for at, letter in found if at > word.start()]
+        if after:
+            return after[0]
+        if found:
+            return found[-1][1]
+    return ""
 
 
 def _new_row(sub: SubplanMetadata, header: list[str], status_col: int) -> str:

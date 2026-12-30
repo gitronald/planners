@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `planners subplans <NNN> --start <letter>` sets a nested subplan `active`, regenerates
+  the umbrella's table, and commits `plan [activate]: {NNN}<letter> - <step>`, which a
+  session used to write by hand. It refuses a `blocked` subplan, printing the table's
+  Note, one that needs a subplan that is not `done`, an umbrella that is not `active`,
+  and a checkout that is not on the branch of the work. A subplan already set `active`
+  with `--set` and not committed has that change committed.
+- `planners subplans <NNN> --finish <letter>` appends the Log entry given on stdin, sets
+  the subplan `done`, and regenerates the table. It leaves the files uncommitted, to go
+  in with the work, and prints the `git add` line for them; `--commit` commits them alone
+  as `plan [log]: {NNN}<letter> - <step>`. It prints a reminder when the umbrella's
+  Handoff still names that subplan as the next one. It refuses a note that names a local
+  path, as `log` does, unless `--allow-local-paths` is given.
+
 ### Changed
 
 - The `add` skill gives three tests to run before a split into nested subplans is
