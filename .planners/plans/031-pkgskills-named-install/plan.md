@@ -5,7 +5,7 @@ status: active
 branch: feature/031-pkgskills-named-install
 created: 2026-12-07T20:19:27-08:00
 concluded:
-pr:
+pr: https://github.com/gitronald/planners/pull/92
 ---
 
 # Adopt the pkgskills build with named installs
@@ -84,3 +84,4 @@ home directory:
   - Decision 2: the README says in one sentence to install without a skill name
   - Not foreseen by the plan: pkgskills 0.8.0 also mounts `planners uninstall`. It is kept under the guard that refuses outside a git repository, as `install` is, and is covered by tests, the README, and the changelog
   - Checks: 934 tests pass, coverage 95%, ruff, pyrefly, and `planners validate` clean
+- **2026-12-30T12:57:05-08:00** — PR opened: https://github.com/gitronald/planners/pull/92
