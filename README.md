@@ -52,10 +52,12 @@ These tools can be used manually via CLI commands, but they are largely intended
    entries by hand.
 
    Run `planners install` without a skill name: the form that takes one leaves out the
-   hooks and the `.gitattributes` line.
+   hooks and the `.gitattributes` line, and a later global install does not remove the
+   local files it wrote.
 
-   `planners uninstall` lists the generated files it would remove, and `--yes` removes
-   them. It leaves the hooks and the `.gitattributes` line in place.
+   `planners uninstall` lists the generated files it would remove and exits 1, and `--yes`
+   removes them. With nothing to remove it says so and exits 0. It leaves the hooks and the
+   `.gitattributes` line in place.
 
    These commands (`install`, `uninstall`, `skill`, `doc`, `rule`, `permissions`)
    come from [pkgskills](https://pypi.org/project/pkgskills/), which planners
@@ -69,6 +71,9 @@ These tools can be used manually via CLI commands, but they are largely intended
    - A global install removes the repo's local rules and its local Codex skill stub. It
      keeps the local Claude Code skill stub, which the global one takes precedence over. If
      the repo tracks `.claude/` or `.agents/`, the removals show as deletions in `git status`.
+     It does not update the stub it keeps, so when a release changes the stub,
+     `install --check` reads `drifted` for it and exits 1. Run
+     `planners uninstall --local --yes` to remove a local stub the repo does not need.
 
    `--force` is still needed for a file it does not recognize as generated: one with no
    stamp, another package's stamp, an altered stamp, or the stamp of a release before
