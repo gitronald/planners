@@ -3,13 +3,13 @@
 Commands: ``add``, ``finalize``, ``start``, ``activate``, ``set-pr``,
 ``implemented``, ``finish``, ``retire``, ``block``, ``log``, ``conclude``, ``subplans``,
 ``review``, ``base``, ``remote``, ``index``, ``list``, ``schema``, and ``validate``,
-plus ``skill``, ``rule``, ``doc``, ``install``, and ``permissions``, which
-:func:`pkgskills.register` mounts from :data:`planners.host.HOST`. Writing plan
-files is confined to this module; the schema, index, body, and Log-entry
-transforms stay pure. Every shell-out, here and in the modules that run git or
-gh for a command (``base``, ``ahead``, ``remote``, ``start``, ``finish``,
-``review``), goes through :mod:`planners.proc`, which pins it to an explicit
-repo root.
+plus ``skill``, ``rule``, ``doc``, ``install``, ``uninstall``, and
+``permissions``, which :func:`pkgskills.register` mounts from
+:data:`planners.host.HOST`. Writing plan files is confined to this
+module; the schema, index, body, and Log-entry transforms stay pure. Every shell-out,
+here and in the modules that run git or gh for a command (``base``, ``ahead``,
+``remote``, ``start``, ``finish``, ``review``), goes through :mod:`planners.proc`,
+which pins it to an explicit repo root.
 """
 
 import json
@@ -196,7 +196,8 @@ def main_callback(
     """Own a repo's plan-file lifecycle: schema, CLI, and skillstub."""
 
 
-# skill, rule, doc, install, and permissions: the shared pkgskills command grammar.
+# skill, rule, doc, install, uninstall, and permissions: the shared pkgskills
+# command grammar.
 register(app, HOST)
 
 

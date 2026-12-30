@@ -3,10 +3,10 @@
 ``pkgskills`` owns the prompt-packaging machinery — printing bundled bodies on
 demand (``skill``, ``rule``), materializing the version-stamped ``/planners``
 dispatcher stub and convention rule (``install``), drift checking
-(``install --check``), and the automation-level ``permissions`` profiles. This
-module is only the *declaration* the library acts on, plus the per-clone repo
-wiring it cannot know about: the two pre-commit hooks and the index's merge
-attribute.
+(``install --check``), removing them (``uninstall``), and the automation-level
+``permissions`` profiles. This module is only the *declaration* the library acts
+on, plus the per-clone repo wiring it cannot know about: the two pre-commit hooks
+and the index's merge attribute.
 """
 
 from __future__ import annotations
@@ -188,6 +188,9 @@ HOST = Host(
             name="planners",
             sources=tuple(f"skills/{name}/SKILL.md" for name in SKILL_NAMES),
             description=HOLDER_DESCRIPTION,
+            # The skill works by the convention these rules hold, so a named install
+            # brings them too.
+            needs=("planners", "planners-core"),
         ),
         Rule(name="planners", source="rules/planners.md"),
         # The full rule is scoped to plan files by its `paths` frontmatter, so this

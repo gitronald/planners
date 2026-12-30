@@ -32,6 +32,7 @@ GUARDED = {
     "set-pr": ["set-pr", "001", URL],
     "start": ["start", "001"],
     "subplans": ["subplans", "001"],
+    "uninstall": ["uninstall"],
 }
 
 # Commands that check the path they are given, which defaults to the current one.
@@ -59,6 +60,8 @@ REFUSED = [
     ["install", "--local"],
     ["install", "--check"],
     ["install", "--force"],
+    ["uninstall", "--global", "--yes"],
+    ["uninstall", "--local", "--yes"],
 ]
 
 
