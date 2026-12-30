@@ -11,6 +11,7 @@ from planners.subplans import (
     check_set,
     handoff_next,
     is_subplan_filename,
+    open_items,
     phases,
     render_order,
     render_subplan,
@@ -460,3 +461,54 @@ def test_handoff_next_reads_the_subplan_named_as_next(
 def test_handoff_next_without_a_handoff_or_subplans() -> None:
     assert handoff_next("## Log\n\nNext: 012b\n", "012", [_sub("b")]) == ""
     assert handoff_next("## Handoff\n\nNext: 012b\n", "012", []) == ""
+
+
+def _logged(log: str) -> str:
+    return f"## Plan\n\n- Deferred: not in the Log\n\n## Log\n\n{log}\n## Handoff\n"
+
+
+@pytest.mark.parametrize(
+    ("log", "items"),
+    [
+        (
+            "- **2026-07-01T09:00:00-07:00** — Built it.\n"
+            "  - What was done: the lexer.\n"
+            "  - Deferred: the cache, to c\n"
+            "    - and its tests\n\n"
+            "      in full\n"
+            "  - Dead ends: regexes\n"
+            "  - **Not verified:** Windows,\n"
+            "  or a wrapped line.\n"
+            "- **2026-07-02T09:00:00-07:00** — More.\n"
+            "  - surprises, left alone: a typo\n",
+            [
+                "- Deferred: the cache, to c\n  - and its tests\n\n    in full",
+                "- **Not verified:** Windows,\nor a wrapped line.",
+                "- surprises, left alone: a typo",
+            ],
+        ),
+        # A heading of its own, up to the next one of its level.
+        (
+            "### Gaps\n\nThe parser.\n\n#### Detail\n\n- one\n\n### Notes\n\nText.\n",
+            ["### Gaps\n\nThe parser.\n\n#### Detail\n\n- one"],
+        ),
+        # An item ends at a heading, whatever its indent.
+        ("- Gaps: one\n### Next\n", ["- Gaps: one"]),
+        # Said to be none, or not one of the headings.
+        ("- Gaps: none.\n- Deferred: nothing\n- **Surprises**\n", []),
+        ("- Gapsy: x\n- The gaps: y\n- Done. Not verified: z\n", []),
+        ("```\n- Gaps: an example\n```\n", []),
+        ("- Gaps:\n  - none of the errors are tested\n", None),
+    ],
+)
+def test_open_items_reads_the_suggested_headings(
+    log: str, items: list[str] | None
+) -> None:
+    expected = (
+        ["- Gaps:\n  - none of the errors are tested"] if items is None else items
+    )
+    assert open_items(_logged(log)) == expected
+
+
+def test_open_items_without_a_log() -> None:
+    assert open_items("## Plan\n\n- Gaps: one\n") == []

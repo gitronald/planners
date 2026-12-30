@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `planners handoff <NNN>` commits a rewritten `## Handoff` as
   `plan [handoff]: {NNN} - <slug>`. It refuses when the plan file changed anywhere
   outside that section, and when the section did not change.
+- `planners subplans <NNN> --open` prints, by letter, what each subplan's Log holds under
+  *Deferred*, *Gaps*, *Not verified*, and *Surprises*, and names the subplans that hold
+  nothing there. It only reads.
 
 ### Changed
 

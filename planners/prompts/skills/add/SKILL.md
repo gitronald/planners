@@ -215,6 +215,12 @@ looking for:
 | Gaps | what the step was meant to cover and did not |
 | Not verified | what was not run, not compared, or not looked at |
 
+`{cli} subplans {NNN} --open` prints what every subplan's Log holds under
+*Deferred*, *Gaps*, *Not verified*, and *Surprises*, by letter, for the
+umbrella's Handoff and the report at the end of a run. It finds an item by its
+first words, so write the heading as the table does. It leaves out an item that
+says only "none".
+
 ### Lettered sibling plans, on request
 
 | Shape | Use when |

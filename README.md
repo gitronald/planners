@@ -114,6 +114,7 @@ planners add <slug> --parent <NNN> --nested   # scaffold a nested subplan under 
 planners subplans <NNN>                  # list nested subplans; fail if the umbrella's table disagrees
 planners subplans <NNN> --start <letter>     # set a nested subplan active and commit it; refuses while it is blocked or needs one that is not done
 planners subplans <NNN> --finish <letter>    # log a nested subplan's result from stdin and set it done, to commit with the work (--commit: commit it alone)
+planners subplans <NNN> --open           # print what the subplans' Logs hold under Deferred, Gaps, Not verified, and Surprises; reads only
 planners list                            # print the open plans as a table (-s <status> or -s all for others, --json); reads only
 planners review                          # report what changed around each open plan (-s all, --json); reads only
 planners base                            # print the repo's mainline branch (--all: every one)

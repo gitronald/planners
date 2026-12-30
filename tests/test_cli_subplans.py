@@ -714,3 +714,51 @@ def test_add_nested_refuses_needs_that_close_a_cycle_and_writes_nothing(
     assert result.exit_code == 1
     assert "needs form a cycle among: a, b" in result.output
     assert _snapshot(plan_dir) == before
+
+
+def test_subplans_open_prints_what_the_logs_leave_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entry = "\n- **x** — Built.\n  - Deferred: the cache, to c\n    - its tests\n"
+    plan_dir = _repo(
+        tmp_path,
+        subplans={
+            "a-look.md": _subplan("done") + entry,
+            "b-build.md": _subplan("done") + "\n- **x** — Built.\n  - Gaps: none\n",
+            "c-doc.md": _subplan("draft"),
+        },
+    )
+    before = _snapshot(plan_dir)
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["subplans", "012", "--open"])
+    # The table is missing, which the plain listing fails on. This one only reads
+    # the Logs.
+    assert result.exit_code == 0, result.output
+    assert result.output == (
+        "012a  done  a-look.md\n"
+        "  - Deferred: the cache, to c\n"
+        "    - its tests\n"
+        "nothing under Deferred, Gaps, Not verified, or Surprises: "
+        "012b (done), 012c (draft)\n"
+    )
+    assert _snapshot(plan_dir) == before
+
+
+def test_subplans_open_fails_on_a_subplan_it_cannot_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _repo(tmp_path, subplans={"b-build.md": "# no frontmatter\n"})
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["subplans", "012", "--open"])
+    assert result.exit_code == 1
+    assert "b-build.md: missing YAML frontmatter" in result.output
+
+
+def test_subplans_open_on_a_plan_with_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _repo(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["subplans", "012", "--open"])
+    assert result.exit_code == 0, result.output
+    assert result.output == "plan 012 has no nested subplans\n"

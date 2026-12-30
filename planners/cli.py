@@ -19,6 +19,7 @@ import secrets
 import shlex
 import shutil
 import sys
+import textwrap
 import time
 from collections.abc import Sequence
 from dataclasses import asdict
@@ -3163,6 +3164,34 @@ def _finish_subplan(
         )
 
 
+def _print_open(plan: Path, prefix: str) -> None:
+    """The work of ``subplans --open``: what each subplan's Log leaves open.
+
+    A subplan that cannot be read is reported, and the exit is then non-zero, since
+    what it holds is missing from the list.
+    """
+    metas, unreadable = _load_subplans(plan)
+    if not metas and not unreadable:
+        typer.echo(f"plan {prefix} has no nested subplans")
+    without: list[str] = []
+    for sub in metas:
+        path = plan.parent / SUBPLANS_DIRNAME / sub.filename
+        items = subplans_mod.open_items(path.read_text(encoding="utf-8"))
+        if not items:
+            without.append(f"{prefix}{sub.letter} ({sub.status.value})")
+            continue
+        typer.echo(f"{prefix}{sub.letter}  {sub.status.value}  {sub.filename}")
+        for item in items:
+            typer.echo(textwrap.indent(item, "  "))
+    if without:
+        headings = _series(subplans_mod.OPEN_HEADINGS, "or")
+        typer.echo(f"nothing under {headings}: {', '.join(without)}")
+    if unreadable:
+        for error in unreadable:
+            _err(error)
+        raise typer.Exit(1)
+
+
 def _refuse_mixed_modes(modes: dict[str, bool]) -> None:
     """Exit when more than one of ``modes`` was asked for in one call."""
     asked = [name for name, given in modes.items() if given]
@@ -3186,6 +3215,12 @@ def subplans(
         "--finish",
         help="<letter>: append the Log entry given on stdin, set the subplan done, "
         "and regenerate the table. The files are left for the work's last commit.",
+    ),
+    open_: bool = typer.Option(
+        False,
+        "--open",
+        help="Print what each subplan's Log holds under Deferred, Gaps, Not verified, "
+        "and Surprises, and name the subplans that hold nothing there. Reads only.",
     ),
     commit: bool = typer.Option(
         False,
@@ -3225,13 +3260,15 @@ def subplans(
     breaks a rule, or, with ``--require-closed``, when one is unfinished.
 
     ``--start`` and ``--finish`` take one subplan through its work and print what
-    they did in place of the list. ``--set`` makes every other status change, and
-    writes no commit.
+    they did in place of the list. ``--open`` prints what the subplans' Logs leave
+    open, for the umbrella's Handoff and the report at the end of a run. ``--set``
+    makes every other status change, and writes no commit.
     """
     _refuse_mixed_modes(
         {
             "--start": start_ is not None,
             "--finish": finish_ is not None,
+            "--open": open_,
             "--set": bool(set_),
             "--write": write and not set_,
             "--require-closed": require_closed and not (set_ or write),
@@ -3252,6 +3289,9 @@ def subplans(
         _finish_subplan(
             root, plan, finish_, commit=commit, allow_local_paths=allow_local_paths
         )
+        return
+    if open_:
+        _print_open(plan, prefix)
         return
 
     planned: dict[Path, str] = {}

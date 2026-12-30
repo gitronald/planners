@@ -164,10 +164,10 @@ and which close follows. Wait for approval. Finishing a subplan returns the run
 to stage 2 for it.
 
 **5. Close.** Write the final Log entry, the Handoff, and the Retrospective
-from the workers' reports, then follow `close` through `{cli} conclude`, the
-merge, and `{cli} finish {NNN}`, on its no-PR path when that is the close. This
-session runs all of it. Confirm the base's copy of the plan reads `done`, and
-report what shipped.
+from the workers' reports, and on an umbrella from `{cli} subplans {NNN} --open`,
+then follow `close` through `{cli} conclude`, the merge, and `{cli} finish
+{NNN}`, on its no-PR path when that is the close. This session runs all of it.
+Confirm the base's copy of the plan reads `done`, and report what shipped.
 
 ## PR or no PR
 

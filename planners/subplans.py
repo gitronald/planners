@@ -21,6 +21,7 @@ Everything here is a pure transform. The CLI does the reading and writing.
 from __future__ import annotations
 
 import re
+import textwrap
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
@@ -34,6 +35,7 @@ from planners.utils import parse_frontmatter, split_frontmatter
 
 __all__ = [
     "SUBPLANS_DIRNAME",
+    "OPEN_HEADINGS",
     "TABLE_END",
     "TABLE_START",
     "UNFINISHED_STATUSES",
@@ -42,6 +44,7 @@ __all__ = [
     "check_set",
     "handoff_next",
     "is_subplan_filename",
+    "open_items",
     "phases",
     "render_order",
     "render_subplan",
@@ -76,6 +79,15 @@ _AFTER_SPEC = ("Log", "Handoff", "Retrospective")
 _PLAN_REF_RE = re.compile(r"^\d+[a-z]?$")
 _LINK_RE = re.compile(r"^\[([^\]]*)\]\([^)]*\)$")
 _CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
+# The headings a subplan's Log entry files unfinished business under, of those the
+# `add` skill suggests: as a list item (`- Not verified: ...`) or a heading of its own.
+OPEN_HEADINGS = ("Deferred", "Gaps", "Not verified", "Surprises")
+_OPEN_RE = re.compile(
+    r"^(?:\s*[-*+]|#{3,6})\s+[*_]*(?:" + "|".join(OPEN_HEADINGS) + r")\b(.*)$",
+    re.IGNORECASE,
+)
+_NOTHING_RE = re.compile(r"^[\W_]*(?:none|nothing|n/a)?[\W_]*$", re.IGNORECASE)
+_LOG_HEADING_RE = re.compile(r"^(#{1,6})\s")
 # A list item's marker, with the indent ahead of it.
 _ITEM_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 
@@ -480,6 +492,58 @@ def handoff_next(text: str, number: str, subplans: Sequence[SubplanMetadata]) ->
         if found:
             return found[-1][1]
     return ""
+
+
+def _item_end(lines: list[str], fenced: list[bool], start: int) -> int:
+    """The index after the last line of the list item or section at ``start``.
+
+    A heading's section runs to the next heading of its level or above. A list item
+    holds the lines indented further than its marker, the blank lines among them,
+    and a line of its own paragraph that was wrapped without an indent.
+    """
+    heading = _LOG_HEADING_RE.match(lines[start])
+    indent = len(lines[start]) - len(lines[start].lstrip())
+    end = start + 1
+    for i in range(start + 1, len(lines)):
+        line = lines[i]
+        above = None if fenced[i] else _LOG_HEADING_RE.match(line)
+        if heading is not None:
+            if above and len(above.group(1)) <= len(heading.group(1)):
+                break
+        elif line.strip():
+            deeper = len(line) - len(line.lstrip()) > indent
+            wrapped = end == i and not fenced[i] and not _ITEM_RE.match(line)
+            if above or not (deeper or wrapped):
+                break
+        if line.strip():
+            end = i + 1
+    return end
+
+
+def open_items(text: str) -> list[str]:
+    """What a subplan's Log records under :data:`OPEN_HEADINGS`, in its order.
+
+    Each is the lines as written, without the indent they share. One that says only
+    "none" is left out.
+    """
+    span = section_span(text, "Log")
+    if span is None:
+        return []
+    lines = text.splitlines()[span[0] + 1 : span[1]]
+    fenced = fenced_lines(lines)
+    found: list[str] = []
+    i = 0
+    while i < len(lines):
+        match = None if fenced[i] else _OPEN_RE.match(lines[i])
+        if match is None:
+            i += 1
+            continue
+        end = _item_end(lines, fenced, i)
+        rest = "".join([match.group(1), *lines[i + 1 : end]])
+        if not _NOTHING_RE.match(rest):
+            found.append(textwrap.dedent("\n".join(lines[i:end])))
+        i = end
+    return found
 
 
 def _new_row(sub: SubplanMetadata, header: list[str], status_col: int) -> str:

@@ -435,6 +435,7 @@ def test_start_and_finish_refuse_a_letter_they_cannot_read(
         (["--start", "b", "--set", "b=done"], "--start and --set cannot be"),
         (["--finish", "b", "--write"], "--finish and --write cannot be"),
         (["--start", "b", "--require-closed"], "--start and --require-closed cannot"),
+        (["--open", "--set", "b=done"], "--open and --set cannot be"),
         (["--commit"], "--commit applies to --finish only"),
         (["--start", "b", "--commit"], "--commit applies to --finish only"),
         (["--allow-local-paths"], "--allow-local-paths applies to --finish only"),

@@ -152,6 +152,9 @@ commit times.
 
 ### 4. Handoff and retrospective
 
+For an umbrella with nested subplans, run `{cli} subplans {NNN} --open` first: it
+prints, by letter, what each subplan's Log leaves open.
+
 If the plan has a `## Handoff` section, bring it current, rewriting it in place:
 every open question is answered (with the answer and its date beside it) or
 handed to another plan by name, and what is still not verified is said in those
