@@ -1,8 +1,8 @@
 ---
 id: 32
 slug: umbrella-run-cost
-status: draft
-branch:
+status: active
+branch: feature/032-umbrella-run-cost
 created: 2026-12-08T01:45:31-08:00
 concluded:
 pr:
@@ -135,3 +135,11 @@ easy to miss or the step is awkward. The rest are things the text does not cover
 - Subplans fanned out to subagents; `planners doc orchestrated-run` covers that
 - Lettered sibling plans
 - Changing the default that nested subplans land through one PR
+
+## Log
+
+- **2026-12-30T14:23:53-08:00** — Activated.
+  - Branch: `feature/032-umbrella-run-cost`
+  - Base: `dev` at `5aad9ee`
+  - Worktree: `.worktrees/032-umbrella-run-cost`
+  - PR: pending
