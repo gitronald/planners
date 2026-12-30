@@ -1788,6 +1788,26 @@ def _implemented_entry(
     return entries.implemented_entry(_now(), ahead, base)
 
 
+def _warn_open_subplans(plan: Path, label: str) -> None:
+    """Warn when the umbrella ``plan`` still has subplans to do.
+
+    A warning and not a refusal: a step that waits on a person can outlast the
+    code, and ``conclude`` refuses an umbrella that would close over one. One that
+    is ``implemented`` waits on a review, as the umbrella now does.
+    """
+    subs, unreadable = _load_subplans(plan)
+    unfinished = [
+        f"{sub.letter} ({sub.status.value})"
+        for sub in subs
+        if sub.status in subplans_mod.UNFINISHED_STATUSES
+        and sub.status != Status.implemented
+    ]
+    for error in unreadable:
+        _warn(f"warning: {error}")
+    if unfinished:
+        _warn(f"warning: plan {label} has unfinished subplans: {', '.join(unfinished)}")
+
+
 @app.command()
 def implemented(
     ref: str = typer.Argument(
@@ -1813,7 +1833,9 @@ def implemented(
     plan with ``planners activate``.
 
     For a nested subplan the subplan's own file changes and the umbrella's table
-    follows; only a PR recorded in the subplan itself is taken out of draft.
+    follows; only a PR recorded in the subplan itself is taken out of draft. An
+    umbrella whose own subplans are still ``draft``, ``active``, or ``blocked`` is
+    marked all the same, with a warning that names them.
     """
     root = Path.cwd()
     plan, nested, label = _resolve_ref(root / PLANS_DIR, ref)
@@ -1879,6 +1901,8 @@ def implemented(
         for problem in problems:
             _err(f"  - {problem}")
         raise typer.Exit(1)
+    if nested is None:
+        _warn_open_subplans(plan, label)
 
     if resuming:
         staged = [target, plan] if nested is not None else [plan]

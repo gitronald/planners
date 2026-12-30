@@ -552,3 +552,52 @@ def test_implemented_asks_for_the_push_where_there_is_a_remote(
     result = runner.invoke(app, ["implemented", "005"])
     assert result.exit_code == 0, result.output
     assert "push feature/my-thing so the PR shows the status change" in result.output
+
+
+def _with_subplans(root: Path, statuses: dict[str, str]) -> None:
+    directory = _plan_path(root).parent / "subplans"
+    directory.mkdir()
+    for letter, status in statuses.items():
+        (directory / f"{letter}-step.md").write_text(
+            f"---\nstatus: {status}\nbranch:\n---\n\n# Step\n", encoding="utf-8"
+        )
+
+
+def test_implemented_warns_about_an_umbrellas_unfinished_subplans(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "repo"
+    path = _repo(root)
+    _with_subplans(
+        root,
+        {
+            "a": "done",
+            "b": "active",
+            "c": "blocked",
+            "d": "draft",
+            "e": "implemented",
+            "f": "retired",
+        },
+    )
+    (path.parent / "subplans" / "g-notes.md").write_text("# Notes\n", encoding="utf-8")
+    commit_all(root, "split the plan")
+    monkeypatch.chdir(root)
+    result = runner.invoke(app, ["implemented", "005"])
+    assert result.exit_code == 0, result.output
+    named = "b (active), c (blocked), d (draft)"
+    assert f"plan 005 has unfinished subplans: {named}\n" in result.output
+    assert "warning: g-notes.md: missing YAML frontmatter" in result.output
+    assert "status: implemented" in path.read_text(encoding="utf-8")
+
+
+def test_implemented_says_nothing_about_finished_subplans(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "repo"
+    _repo(root)
+    _with_subplans(root, {"a": "done", "b": "implemented", "c": "inactive"})
+    commit_all(root, "split the plan")
+    monkeypatch.chdir(root)
+    result = runner.invoke(app, ["implemented", "005"])
+    assert result.exit_code == 0, result.output
+    assert "warning" not in result.output
