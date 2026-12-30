@@ -86,3 +86,9 @@ home directory:
   - Checks: 934 tests pass, coverage 95%, ruff, pyrefly, and `planners validate` clean
 - **2026-12-30T12:57:05-08:00** — PR opened: https://github.com/gitronald/planners/pull/92
 - **2026-12-30T12:57:09-08:00** — Implemented: 3 commits ahead of `dev`.
+- **2026-12-30T13:14:55-08:00** — Corrected the README and changelog from the review of the PR.
+  - Review follow-up: five findings, four fixed and one left as is
+  - Fixed, with tests: a global install does not update the local Claude Code stub it keeps, does not remove local files an install with a skill name wrote, and `uninstall` exits 0 when there is nothing to remove
+  - Fixed: the list of generated files in `tests/test_host.py` is one constant
+  - Conscious no-op: the `Bash(planners:*)` grant also covers `planners uninstall --yes`, which removes only generated files that `planners install` writes again
+  - Checks: 936 tests pass, coverage 95%, ruff, pyrefly, and `planners validate` clean
