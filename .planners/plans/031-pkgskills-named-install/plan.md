@@ -1,8 +1,8 @@
 ---
 id: 31
 slug: pkgskills-named-install
-status: draft
-branch:
+status: active
+branch: feature/031-pkgskills-named-install
 created: 2026-12-07T20:19:27-08:00
 concluded:
 pr:
@@ -70,3 +70,11 @@ home directory:
 - **The floor ties this release to that one.** Nothing here works against 0.6.4
   and the new build both, since the test asserts opposite outcomes. Land it only
   with the floor raised
+
+## Log
+
+- **2026-12-30T12:54:18-08:00** — Activated.
+  - Branch: `feature/031-pkgskills-named-install`
+  - Base: `dev` at `bc38fa2`
+  - Worktree: `.worktrees/031-pkgskills-named-install`
+  - PR: pending
