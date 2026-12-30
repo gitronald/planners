@@ -1,7 +1,7 @@
 ---
 id: 31
 slug: pkgskills-named-install
-status: active
+status: implemented
 branch: feature/031-pkgskills-named-install
 created: 2026-12-07T20:19:27-08:00
 concluded:
@@ -85,3 +85,4 @@ home directory:
   - Not foreseen by the plan: pkgskills 0.8.0 also mounts `planners uninstall`. It is kept under the guard that refuses outside a git repository, as `install` is, and is covered by tests, the README, and the changelog
   - Checks: 934 tests pass, coverage 95%, ruff, pyrefly, and `planners validate` clean
 - **2026-12-30T12:57:05-08:00** — PR opened: https://github.com/gitronald/planners/pull/92
+- **2026-12-30T12:57:09-08:00** — Implemented: 3 commits ahead of `dev`.
