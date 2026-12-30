@@ -413,18 +413,67 @@ def test_finish_stops_on_a_plan_that_is_not_closed(
     assert scene.calls() == []
 
 
-def test_finish_stops_inside_the_worktree(
+@pytest.mark.parametrize("below", ["", "docs"])
+def test_finish_from_inside_the_worktree_moves_to_the_main_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, below: str
+) -> None:
+    """A session whose shell is in the worktree can finish without leaving it."""
+    scene = Scene(tmp_path, monkeypatch)
+    scene.merge_on_github()
+    start = scene.worktree / below
+    start.mkdir(exist_ok=True)
+    monkeypatch.chdir(start)
+    result = scene.finish()
+    assert result.exit_code == 0, result.output
+    assert f"running from the main checkout, {scene.root.resolve()}" in result.output
+    assert "finished plan 005" in result.output
+    _assert_finished(scene)
+
+
+def test_finish_from_inside_the_worktree_still_checks_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     scene = Scene(tmp_path, monkeypatch)
     scene.merge_on_github()
+    (scene.worktree / "scratch.txt").write_text("keep me\n", encoding="utf-8")
     monkeypatch.chdir(scene.worktree)
     result = scene.finish()
     assert result.exit_code == 1
-    assert "this is the worktree being removed" in result.output
-    # The checkout to run it from is the main one, not the worktree asked about.
-    assert f"main checkout ({scene.root.resolve()})" in " ".join(result.output.split())
-    assert scene.worktree.is_dir()
+    assert (scene.worktree / "scratch.txt").is_file()
+    _assert_untouched(scene)
+
+
+def test_finish_stops_when_it_runs_from_the_worktree_s_own_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Removing the worktree would remove the program partway through."""
+    scene = Scene(tmp_path, monkeypatch)
+    scene.merge_on_github()
+    monkeypatch.chdir(scene.worktree)
+    monkeypatch.setattr("sys.prefix", str(scene.worktree / ".venv"))
+    result = scene.finish("--no-pr")
+    assert result.exit_code == 1
+    command = f"(cd {scene.root.resolve()} && planners finish 005 --no-pr)"
+    assert command in result.output
+    _assert_untouched(scene)
+
+
+def test_finish_stops_in_the_worktree_of_a_bare_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """There is no main checkout to move to."""
+    scene = Scene(tmp_path, monkeypatch)
+    scene.merge_on_github()
+    bare, tree = tmp_path / "bare.git", tmp_path / "tree"
+    subprocess.run(
+        ["git", "clone", "-q", "--bare", str(scene.remote), str(bare)], check=True
+    )
+    git(bare, "worktree", "add", "-q", str(tree), _BRANCH)
+    monkeypatch.chdir(tree)
+    result = scene.finish()
+    assert result.exit_code == 1
+    assert "no main checkout" in result.output
+    assert tree.is_dir()
 
 
 @pytest.mark.parametrize("flag", [False, True])

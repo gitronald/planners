@@ -106,7 +106,7 @@ planners implemented <NNN>               # mark pushed work implemented, log it,
 planners log <NNN> "<note>"              # append a Log entry stamped from the clock, and commit (- reads stdin)
 planners block <NNN>                     # mark a draft or active plan blocked, refresh the index, and commit
 planners conclude <NNN>                  # close a plan as done: concluded from git, null fields, index, commit
-planners finish <NNN>                    # after the merge: remove the worktree, pull, delete the branch, re-point hooks
+planners finish <NNN>                    # after the merge: remove the worktree, pull, delete the branch, re-point hooks (runs from the worktree too)
 planners finish <NNN> --print-merge      # print the merge command for the session to run; changes nothing
 planners retire <NNN>                    # close a plan as retired (--into <NNN>: where the work went)
 planners add <slug> --parent <NNN> --nested   # scaffold a nested subplan under an umbrella (--needs <letter>: what it depends on)

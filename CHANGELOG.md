@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - `planners uninstall` removes the files `planners install` generated, at one
   location (`--global`, the default, or `--local`). Without `--yes` it lists what it
-  would remove and exits 1, or exits 0 when there is nothing to remove. The pre-commit hooks and the `.gitattributes` line are
-  left in place. Like `install`, it refuses to run outside a git repository.
+  would remove and exits 1, or exits 0 when there is nothing to remove. The pre-commit
+  hooks and the `.gitattributes` line are left in place. Like `install`, it refuses to
+  run outside a git repository.
 
 ### Changed
 
@@ -23,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `planners install` accepts a skill name, and `planners install planners` writes the
   skill stubs and both rules but not the hooks or the `.gitattributes` line. The
   install without a name is the supported form.
+- `planners finish` runs from inside the plan's worktree: it moves to the main checkout
+  before it removes anything, where it used to stop. It still stops when it runs from the
+  environment installed in that worktree, and prints the command to run instead.
+- The `close` skill and the convention rule say that the session runs the cleanup itself
+  and does not end its turn by handing `planners finish` to the user.
 
 ## [0.20.0] - 2026-12-29
 

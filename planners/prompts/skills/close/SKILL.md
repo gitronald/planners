@@ -40,6 +40,12 @@ it says the base was left unpushed.
 
 ### 1. Read the plan and gather context
 
+**This session runs the close to the end, `{cli} finish` included.** Do not end
+the turn with a cleanup command for the user to run. Reach the plan's worktree
+with a subshell (`(cd .worktrees/<NNN>-<slug> && ...)`), not a bare `cd`, from
+the first command on. A session whose shell is already in the worktree runs
+`{cli} finish {NNN}` from there: it moves to the main checkout itself.
+
 Read the plan's `# Title`, `status`, `branch`, and existing Log/Retrospective.
 The status is normally `implemented`, set by `{cli} implemented` when the work
 was pushed and the PR left draft. An `active` plan is accepted too: it skipped
@@ -175,7 +181,7 @@ path*). It refuses a plan that is not `active` or `implemented`, an umbrella
 with an unfinished subplan, and a HEAD off the plan's recorded branch; when its
 commit fails (a rejecting hook), fix the cause and run it again.
 
-### 6. Commit, then finish from the main checkout
+### 6. Commit, then merge and finish
 
 The session runs this step itself, start to finish. See *Who runs the
 cleanup* below.
@@ -187,7 +193,7 @@ worktree with a subshell, so the session's shell stays on the main checkout:
 (cd .worktrees/<NNN>-<slug> && git status --short && git push)
 ```
 
-Then, from the **main checkout**, merge the PR and finish:
+Then merge the PR and finish:
 
 ```bash
 {cli} finish {NNN} --print-merge   # prints the gh pr merge command; run that
@@ -233,14 +239,17 @@ Report: review run, plan closed, PR merged, and what `finish` printed.
 - **The session runs every cleanup step itself.** None of them needs a
   decision, and the review gate has already passed.
 - **Hand a step to the user only after a call to it was refused**, and quote the
-  refusal. Never hand one off because a block seems likely. A session that
-  believes it cannot reach the main checkout tests that with one read-only
-  command run there (`git status`) before it says so.
+  refusal. Never hand one off because a block seems likely.
+- **`finish` needs no change of directory.** Run from the plan's worktree, it
+  moves to the main checkout before it removes anything, so a shell that ended
+  up in the worktree, or a session told to stay there, is no reason to hand it
+  off. The shell's directory is gone afterwards; run the next command from the
+  main checkout. It stops when the `{cli}` that runs is the one installed in the
+  worktree (`uv run {cli}` there), and prints the command to run instead: run it.
 - **Keep the shell on the main checkout.** Reach the worktree with a subshell
   (`(cd .worktrees/<name> && ...)`) or a pathspec, not with a bare `cd` in the
-  persistent shell. After a bare `cd`, the harness reports the worktree as the
-  session's working directory, which reads like an isolation block and is not
-  one.
+  persistent shell. After a bare `cd`, the harness can report the worktree as
+  the session's working directory for the rest of the session.
 
 ## The no-PR path
 

@@ -345,7 +345,7 @@ Drive the lifecycle through the `/planners` skill:
   session's own command), then start coding
 - `/planners update` — activate, log, close, or retire a plan
 - `/planners close` — close end-to-end: log, retrospective, merge the PR, then `{cli} finish
-  <NNN>` from the main checkout to clean up the worktree, branches, index, and hooks.
+  <NNN>` to clean up the worktree, branches, index, and hooks.
   "no PR" merges locally instead (`pr: null`) and asks first when a PR already exists;
   "minimal review" swaps the review loop for checks plus a diff skim
 - `/planners pipeline` — drive a plan from implement to close in one run (pauses at the review gate)
@@ -355,9 +355,9 @@ Drive the lifecycle through the `/planners` skill:
 - `/planners backfill` — backfill missing frontmatter from git history and PRs
 
 **Close-out steps are the session's to run.** Once the review gate has passed, the merge
-and `{cli} finish` need no decision. A step goes to the user only after a call to it was
-refused, with the refusal quoted; the `close` skill says how to tell a refusal from a
-worktree that merely looks like an isolation block.
+and `{cli} finish` need no decision, and the session does not end its turn by asking the
+user to run one. A step goes to the user only after a call to it was refused, with the
+refusal quoted. `{cli} finish` also runs from inside the plan's worktree.
 
 **Print a subcommand's instructions before describing it**, not only before running it:
 `{cli} skill <subcommand>`. A lifecycle step described from memory is described wrongly, and

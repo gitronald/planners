@@ -2113,9 +2113,47 @@ def _print_merge(root: Path, ref: str, *, no_pr: bool) -> str:
     return _pr_merge_command(number, branch)
 
 
+def _finish_root(
+    root: Path, label: str, branch: str, *, no_pr: bool, say: finish_mod.Say
+) -> Path:
+    """The checkout ``finish`` works from: the main one when run in the plan's worktree.
+
+    The worktree is about to be removed, so the process leaves it first. It stops
+    when there is no main checkout to move to, or when it runs from the worktree's
+    own environment, which would be deleted under it partway through.
+    """
+    worktree = finish_mod.find_worktree(root, branch)
+    if worktree is None:
+        return root
+    worktree = worktree.resolve()
+    if not Path.cwd().resolve().is_relative_to(worktree):
+        return root
+    # The worktree was found among the linked ones, so the list has a first entry.
+    main = proc.worktrees(root)[0][0]
+    inside = proc.git_out(main, ["rev-parse", "--is-inside-work-tree"]) or ""
+    if inside.strip() != "true":
+        raise finish_mod.Stop(
+            f"this is the worktree being removed, and {main} is no main checkout "
+            "to move to; run finish from another worktree"
+        )
+    if Path(sys.prefix).resolve().is_relative_to(worktree):
+        flag = " --no-pr" if no_pr else ""
+        raise finish_mod.Stop(
+            "this planners is installed in the worktree being removed; run:\n"
+            f"  (cd {shlex.quote(str(main))} && planners finish {label}{flag})"
+        )
+    os.chdir(main)
+    say(f"running from the main checkout, {main}: this worktree is removed")
+    return main
+
+
 def _finish(root: Path, ref: str, *, no_pr: bool, say: finish_mod.Say) -> None:
     """The steps of ``finish``, each raising :class:`finish.Stop` on a real issue."""
     plan, label, branch, mainline = _finish_target(root, ref)
+    main = _finish_root(root, label, branch, no_pr=no_pr, say=say)
+    if main != root:
+        root = main
+        plan, label, branch, mainline = _finish_target(root, ref)
 
     if not _is_unmodified(root, root / INDEX_PATH):
         # finish commits the index it regenerates; a change it did not make
@@ -2162,14 +2200,6 @@ def _finish(root: Path, ref: str, *, no_pr: bool, say: finish_mod.Say) -> None:
     if worktree is None:
         say(f"no worktree has {branch} checked out")
     else:
-        if Path.cwd().resolve().is_relative_to(worktree.resolve()):
-            # `root` is this worktree; the main checkout is the first one listed.
-            trees = proc.worktrees(root)
-            main = f" ({trees[0][0]})" if trees else ""
-            raise finish_mod.Stop(
-                "this is the worktree being removed; run finish from the main "
-                f"checkout{main}"
-            )
         problems = _unmerged_work(worktree, merged_ref, base)
         if problems:
             raise finish_mod.Stop(
@@ -2230,7 +2260,7 @@ def finish(
         "changing nothing. The session runs the merge.",
     ),
 ) -> None:
-    """Clean up after a closed plan's merge, from the main checkout.
+    """Clean up after a closed plan's merge.
 
     Run once the closing commit is pushed and the branch is merged: through its
     PR (`gh pr merge`), or locally with `git merge --no-ff` and a push. The
@@ -2239,6 +2269,9 @@ def finish(
     the worktree holds nothing the base lacks, removes it, pulls the base, deletes the
     branch on the remote and locally, commits the plan index if the merge left
     it stale, and re-installs any hook whose interpreter was in the worktree.
+
+    Run it from the main checkout or from the plan's worktree; from the worktree
+    it moves to the main checkout first.
 
     Stops with exit 1 on a real issue: a branch not merged yet (it prints the
     merge command), a worktree with uncommitted changes or commits the base
