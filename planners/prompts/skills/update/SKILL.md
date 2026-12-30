@@ -17,6 +17,7 @@ infer the action from the user's words or the plan's current state.
 | **implemented** | "implemented", "ready for review", "work is done" | `{cli} implemented {NNN}` — on the feature branch |
 | **reactivate** | "back to work", "review asked for", the first change asked for on an `implemented` plan | `{cli} activate {NNN}` on an `implemented` plan, once per review round — on the feature branch |
 | **log** | "log", "note", "update" | Append a dated entry to the `## Log` section |
+| **handoff** | "update the handoff", "leave this for the next session" | Rewrite `## Handoff`, then `{cli} handoff {NNN}` |
 | **close** | "close", "finish", "done", "complete" | Hand off to `/planners close` (review gate, merge, cleanup) |
 | **block** | "block", "waiting on", "stuck on" | `{cli} block {NNN}`; say what it waits on |
 | **retire** | "abandon", "drop", "cancel", "retire", "supersede" | `{cli} retire {NNN}` |
@@ -183,6 +184,11 @@ so from a feature branch it is not there yet. The order is:
 between Log and Retrospective, **rewritten in place**: the one exception to
 append-only, because it describes the present and the Log keeps the history.
 *Handoff* in the planners rule lists what it holds (`{cli} rule planners` prints it).
+Commit the rewrite with `{cli} handoff {NNN}`, which writes the subject
+(`plan [handoff]: {NNN} - <slug>`) and commits on the current branch. It refuses
+when the plan file changed anywhere outside the section: commit that change first,
+or commit the two together with the work they belong to. A nested subplan has no
+Handoff of its own; the umbrella's covers it.
 
 **Close** — defer to `/planners close`, which runs the review gate and merge.
 

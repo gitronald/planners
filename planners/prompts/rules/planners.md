@@ -176,6 +176,9 @@ The test of a Handoff section is that a fresh session can start from "continue p
 nothing else. A pick-up prompt that has to restate the state is a sign the section is missing
 something.
 
+`{cli} handoff {NNN}` commits a rewritten Handoff, and refuses when the plan file changed
+anywhere outside the section. A rewrite made beside other changes needs no commit of its own.
+
 ## Length
 
 Keep a plan under ~500 lines. Past that it gets hard to review and the
@@ -306,7 +309,7 @@ The guard covers adding a plan, and activating a `draft`, `blocked`, or `inactiv
 nested subplan added under an `active` umbrella is not guarded: it commits on the current
 branch, where the umbrella's work is, and it is marked `active` there too. Returning a plan from
 `implemented` is not guarded, nor is returning a blocked plan on the branch it records after
-an earlier activation, and `{cli} set-pr`, `{cli} implemented`, `{cli} log`,
+an earlier activation, and `{cli} set-pr`, `{cli} implemented`, `{cli} log`, `{cli} handoff`,
 `{cli} block`, `{cli} conclude`, and `{cli} retire` commit where they are run: the work is on its
 feature branch, and a plan is retired wherever the decision is made. `conclude` checks instead that
 HEAD is on the plan's recorded branch, since the date it records is that branch's.
@@ -315,7 +318,7 @@ HEAD is on the plan's recorded branch, since the date it records is that branch'
 
 `plan [<verb>]: {NNN} - <slug>` — the slug, not the title. That is what `{cli} add`,
 `{cli} finalize`, `{cli} activate`, `{cli} set-pr`, `{cli} implemented`, `{cli} log`,
-`{cli} block`, `{cli} conclude` (`plan [close]`), and `{cli} retire` write. A slug is fixed by the
+`{cli} handoff`, `{cli} block`, `{cli} conclude` (`plan [close]`), and `{cli} retire` write. A slug is fixed by the
 directory name; a title can be reworded, so a title-derived subject drifts from the plan it names.
 A nested subplan's commits name it `{NNN}<letter> - <step>`.
 

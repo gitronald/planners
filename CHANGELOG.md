@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   as `plan [log]: {NNN}<letter> - <step>`. It prints a reminder when the umbrella's
   Handoff still names that subplan as the next one. It refuses a note that names a local
   path, as `log` does, unless `--allow-local-paths` is given.
+- `planners handoff <NNN>` commits a rewritten `## Handoff` as
+  `plan [handoff]: {NNN} - <slug>`. It refuses when the plan file changed anywhere
+  outside that section, and when the section did not change.
 
 ### Changed
 

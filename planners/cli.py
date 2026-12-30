@@ -1,10 +1,10 @@
 """planners CLI — the documented entry point for the plan-file lifecycle.
 
 Commands: ``add``, ``finalize``, ``start``, ``activate``, ``set-pr``,
-``implemented``, ``finish``, ``retire``, ``block``, ``log``, ``conclude``, ``subplans``,
-``review``, ``base``, ``remote``, ``index``, ``list``, ``schema``, and ``validate``,
-plus ``skill``, ``rule``, ``doc``, ``install``, ``uninstall``, and
-``permissions``, which :func:`pkgskills.register` mounts from
+``implemented``, ``finish``, ``retire``, ``block``, ``log``, ``handoff``,
+``conclude``, ``subplans``, ``review``, ``base``, ``remote``, ``index``, ``list``,
+``schema``, and ``validate``, plus ``skill``, ``rule``, ``doc``, ``install``,
+``uninstall``, and ``permissions``, which :func:`pkgskills.register` mounts from
 :data:`planners.host.HOST`. Writing plan files is confined to this
 module; the schema, index, body, and Log-entry transforms stay pure. Every shell-out,
 here and in the modules that run git or gh for a command (``base``, ``ahead``,
@@ -2819,6 +2819,50 @@ def log_(
     )
 
 
+@app.command()
+def handoff(
+    ref: str = typer.Argument(..., help="Plan number, e.g. 005."),
+) -> None:
+    """Commit a rewritten ``## Handoff``, and nothing else.
+
+    The Handoff is the one section of a plan that is rewritten in place. This
+    commits the plan file once it has been, on the current branch, as
+    ``plan [handoff]: {NNN} - <slug>``. It refuses when the file differs from
+    ``HEAD`` anywhere outside that section, since the subject would then hide the
+    other change, and when the section did not change.
+    """
+    root = Path.cwd()
+    plan, nested, label = _resolve_ref(root / PLANS_DIR, ref)
+    if nested is not None:
+        number = label[:-1]
+        _err(
+            f"{label} is a nested subplan; the Handoff is the umbrella's: run "
+            f"`planners handoff {number}`."
+        )
+        raise typer.Exit(1)
+    meta = _read_plan(root, plan)
+    shown = _shown(plan, root)
+
+    # `./` reads the path from `root`, as `_frontmatter_at_head` does.
+    before = proc.git_out(root, ["show", f"HEAD:./{shown.as_posix()}"])
+    if before is None:
+        _err(f"{shown} is not committed yet; commit the plan first.")
+        raise typer.Exit(1)
+    current = plan.read_text(encoding="utf-8")
+    changed = _changed_outside("Handoff", current, before)
+    if changed is not None:
+        _err(f"error: {shown}: {changed}.")
+        _err("nothing committed; `handoff` commits a change to the Handoff only.")
+        raise typer.Exit(1)
+    if _split_section(current, "Handoff")[1] == _split_section(before, "Handoff")[1]:
+        _err(f"the Handoff of plan {label} has not changed; nothing to commit.")
+        raise typer.Exit(1)
+
+    paths = [plan, *_index_repair(root)]
+    _commit(root, f"plan [handoff]: {label} - {meta.slug}", paths)
+    typer.echo(f"committed the Handoff of plan {label}")
+
+
 def _work_authored(root: Path, plan: Path, text: str) -> str | None:
     """The authored date of the plan's last work commit, or ``None`` when unknown.
 
@@ -3114,7 +3158,8 @@ def _finish_subplan(
     if named == letter:
         _warn(
             f"reminder: the Handoff of plan {prefix} still names {label} as the next "
-            "subplan; rewrite it to name the one that follows."
+            "subplan; rewrite it to name the one that follows. `planners handoff "
+            f"{prefix}` commits a rewrite that has no other change beside it."
         )
 
 
@@ -3259,18 +3304,19 @@ def subplans(
         raise typer.Exit(1)
 
 
-def _split_log(
-    text: str,
+def _split_section(
+    text: str, title: str
 ) -> tuple[tuple[str | None, tuple[str, ...], tuple[str, ...]], str]:
-    """``text`` as ((frontmatter, lines before ``## Log``, lines after it), the Log).
+    """``text`` as ((frontmatter, lines before the section, lines after it), it).
 
-    The lines on either side of the Log keep only the non-blank ones, so a blank
-    line added around a new Log does not read as a change outside it. A plan with
-    no Log has every line before it and none after.
+    The section is the one headed ``## <title>``. The lines on either side of it
+    keep only the non-blank ones, so a blank line added around a new section does
+    not read as a change outside it. A plan with no such section has every line
+    before it and none after.
     """
     fm, body = split_frontmatter(text)
     lines = body.splitlines(keepends=True)
-    start, end = section_span(body, "Log") or (len(lines), len(lines))
+    start, end = section_span(body, title) or (len(lines), len(lines))
 
     def kept(part: list[str]) -> tuple[str, ...]:
         return tuple(line.rstrip("\n") for line in part if line.strip())
@@ -3278,26 +3324,28 @@ def _split_log(
     return (fm, kept(lines[:start]), kept(lines[end:])), "".join(lines[start:end])
 
 
-def _changed_outside_log(current: str, before: str) -> str | None:
-    """Why ``current`` differs from ``before`` outside its Log, or ``None``.
+def _changed_outside(title: str, current: str, before: str) -> str | None:
+    """Why ``current`` differs from ``before`` outside its ``title`` section.
 
-    The parts on either side of the Log are compared in place, so a Log moved
-    among the other sections is a change outside it. The one exception is a plan
-    with no Log at ``HEAD``: its first Log may land anywhere, since ``log`` puts
-    it ahead of a ``## Handoff`` or ``## Retrospective``, which splits the rest of
-    the body in two.
+    ``None`` when it does not. The parts on either side of the section are compared
+    in place, so one moved among the other sections is a change outside it. The one
+    exception is a plan without the section at ``HEAD``: the first one may land
+    anywhere, since a Log goes ahead of a ``## Handoff``, and a Handoff ahead of a
+    ``## Retrospective``, which splits the rest of the body in two.
     """
-    (fm_now, head_now, tail_now), log_now = _split_log(current)
-    (fm_before, head_before, tail_before), log_before = _split_log(before)
-    if log_before and not log_now:
-        return "its Log was removed; a review only adds to a Log"
+    (fm_now, head_now, tail_now), section_now = _split_section(current, title)
+    (fm_before, head_before, tail_before), section_before = _split_section(
+        before, title
+    )
+    if section_before and not section_now:
+        return f"its {title} was removed"
     if fm_now != fm_before:
-        return "changed outside its Log"
-    if log_before:
+        return f"changed outside its {title}"
+    if section_before:
         same = (head_now, tail_now) == (head_before, tail_before)
     else:
         same = head_now + tail_now == head_before
-    return None if same else "changed outside its Log"
+    return None if same else f"changed outside its {title}"
 
 
 def _review_commit(root: Path, *, allow_branch: bool) -> None:
@@ -3332,11 +3380,11 @@ def _review_commit(root: Path, *, allow_branch: bool) -> None:
         before = proc.git_out(root, ["show", f"HEAD:./{rel}"])
         if before is None:
             continue
-        changed = _changed_outside_log(current, before)
+        changed = _changed_outside("Log", current, before)
         if changed is not None:
             problems.append(f"{rel}: {changed}")
             continue
-        if _split_log(current)[1] == _split_log(before)[1]:
+        if _split_section(current, "Log")[1] == _split_section(before, "Log")[1]:
             continue
         try:
             meta = PlanMetadata.from_text(current, dirname=path.parent.name)

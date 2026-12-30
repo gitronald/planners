@@ -104,6 +104,7 @@ planners activate <NNN>                  # flip a plan to active, fill branch:, 
 planners set-pr <NNN> <url>              # record a plan's PR, log it, refresh the index, and commit
 planners implemented <NNN>               # mark pushed work implemented, log it, and take the PR out of draft
 planners log <NNN> "<note>"              # append a Log entry stamped from the clock, and commit (- reads stdin)
+planners handoff <NNN>                   # commit a rewritten Handoff section; refuses when the plan changed anywhere else
 planners block <NNN>                     # mark a draft or active plan blocked, refresh the index, and commit
 planners conclude <NNN>                  # close a plan as done: concluded from git, null fields, index, commit
 planners finish <NNN>                    # after the merge: remove the worktree, pull, delete the branch, re-point hooks (runs from the worktree too)

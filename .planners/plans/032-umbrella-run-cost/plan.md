@@ -159,3 +159,4 @@ easy to miss or the step is awkward. The rest are things the text does not cover
   - Added beyond the spec: `--finish` takes `--allow-local-paths`, since it shares the refusal `log` has.
   - A `retired` subplan in `needs` counts as not `done`, as the plan words it, and the refusal says to take it out of the `needs:` line.
   - The reminder reads the first list item or paragraph of the Handoff that has the word "next" and a subplan's reference. A wording it does not read gives no reminder.
+- **2026-12-30T14:41:00-08:00** — Added `planners handoff <NNN>` (decision 2), which commits a rewritten Handoff as `plan [handoff]: {NNN} - <slug>` and shares the comparison `review --commit` uses. It also refuses when the Handoff did not change, and a plan file that is not committed yet.
