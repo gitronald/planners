@@ -1,10 +1,10 @@
 ---
 id: 31
 slug: pkgskills-named-install
-status: implemented
+status: done
 branch: feature/031-pkgskills-named-install
 created: 2026-12-07T20:19:27-08:00
-concluded:
+concluded: 2026-12-30T13:14:54-08:00
 pr: https://github.com/gitronald/planners/pull/92
 ---
 
@@ -92,3 +92,11 @@ home directory:
   - Fixed: the list of generated files in `tests/test_host.py` is one constant
   - Conscious no-op: the `Bash(planners:*)` grant also covers `planners uninstall --yes`, which removes only generated files that `planners install` writes again
   - Checks: 936 tests pass, coverage 95%, ruff, pyrefly, and `planners validate` clean
+
+## Retrospective
+
+- The floor went to 0.9.1, not the next release after 0.6.4 that the plan was written against. The behavior it recorded for an unreleased build had to be checked again
+- Reading only for the changes the plan named missed `planners uninstall`, which the new floor also added. The test that accounts for every command is what forces a decision on one like it
+- Both decisions went as recommended. Declaring `needs` was one line, and it is what makes a named install bring the rules
+- The review's real findings were all in the prose, where the README and changelog stated the common case as the only one. Running the install sequences in a throwaway repository settled each one quickly
+- Next time, when a dependency's install behavior changes, write the README's account from a run of each sequence: local then global, named then global, and nothing installed

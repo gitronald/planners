@@ -2,10 +2,10 @@
 
 | # | Plan | Status | Concluded | PR |
 |---|---|---|---|---|
-| 031 | [Adopt the pkgskills build with named installs](plans/031-pkgskills-named-install/plan.md) · [branch](https://github.com/gitronald/planners/blob/feature/031-pkgskills-named-install/.planners/plans/031-pkgskills-named-install/plan.md) | implemented | — | [#92](https://github.com/gitronald/planners/pull/92) |
 | 034 | [Make a repo's recorded symlinks in a new worktree](plans/034-worktree-recorded-symlinks/plan.md) | draft | — | — |
 | 033 | [Drive several plans through one pipeline](plans/033-multiple-plan-pipeline/plan.md) | draft | — | — |
 | 032 | [Cut the cost of running an umbrella's subplans in order](plans/032-umbrella-run-cost/plan.md) | draft | — | — |
+| 031 | [Adopt the pkgskills build with named installs](plans/031-pkgskills-named-install/plan.md) | done | 2026-12-30 13:14 PT | [#92](https://github.com/gitronald/planners/pull/92) |
 | 035 | [Add a list command that prints a repo's plans in the terminal](plans/035-list-command/plan.md) | done | 2026-12-29 13:54 PT | [#90](https://github.com/gitronald/planners/pull/90) |
 | 023 | [Link each open plan's feature-branch copy from the index](plans/023-index-branch-link/plan.md) | done | 2026-12-13 12:25 PT | [#88](https://github.com/gitronald/planners/pull/88) |
 | 030 | [Fix the leftovers from the codebase review](plans/030-review-leftovers/plan.md) | done | 2026-11-20 12:32 PT | [#82](https://github.com/gitronald/planners/pull/82) |
