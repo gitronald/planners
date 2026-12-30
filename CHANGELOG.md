@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   environment installed in that worktree, and prints the command to run instead.
 - The `close` skill and the convention rule say that the session runs the cleanup itself
   and does not end its turn by handing `planners finish` to the user.
+- The `implement` skill reaches the plan's worktree through a subshell, as `close` and
+  `pipeline` do, so a session that goes on to close the plan is on the main checkout.
 
 ## [0.20.0] - 2026-12-29
 
