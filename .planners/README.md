@@ -2,7 +2,7 @@
 
 | # | Plan | Status | Concluded | PR |
 |---|---|---|---|---|
-| 032 | [Cut the cost of running an umbrella's subplans in order](plans/032-umbrella-run-cost/plan.md) · [branch](https://github.com/gitronald/planners/blob/feature/032-umbrella-run-cost/.planners/plans/032-umbrella-run-cost/plan.md) | active | — | — |
+| 032 | [Cut the cost of running an umbrella's subplans in order](plans/032-umbrella-run-cost/plan.md) · [branch](https://github.com/gitronald/planners/blob/feature/032-umbrella-run-cost/.planners/plans/032-umbrella-run-cost/plan.md) | active | — | [#95](https://github.com/gitronald/planners/pull/95) |
 | 034 | [Make a repo's recorded symlinks in a new worktree](plans/034-worktree-recorded-symlinks/plan.md) | draft | — | — |
 | 033 | [Drive several plans through one pipeline](plans/033-multiple-plan-pipeline/plan.md) | draft | — | — |
 | 031 | [Adopt the pkgskills build with named installs](plans/031-pkgskills-named-install/plan.md) | done | 2026-12-30 13:14 PT | [#92](https://github.com/gitronald/planners/pull/92) |

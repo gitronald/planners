@@ -5,7 +5,7 @@ status: active
 branch: feature/032-umbrella-run-cost
 created: 2026-12-08T01:45:31-08:00
 concluded:
-pr:
+pr: https://github.com/gitronald/planners/pull/95
 ---
 
 # Cut the cost of running an umbrella's subplans in order
@@ -151,3 +151,4 @@ easy to miss or the step is awkward. The rest are things the text does not cover
   - The guide's command table is the Usage section of `README.md`.
   - The base has not moved since the activation. The suite passes there: 940 tests, coverage 95%.
   - Open questions, with the default taken for each: (1) `--finish --commit` keeps the `plan [log]` subject, which exists already; (2) `--finish` reminds and does not refuse, as decision 3 says; (3) the skill says that a run of more than a few subplans should stop at a boundary, with no fixed number, as decision 4 says.
+- **2026-12-30T14:27:28-08:00** — PR opened: https://github.com/gitronald/planners/pull/95
