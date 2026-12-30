@@ -3,10 +3,10 @@
 ``pkgskills`` owns the prompt-packaging machinery — printing bundled bodies on
 demand (``skill``, ``rule``), materializing the version-stamped ``/planners``
 dispatcher stub and convention rule (``install``), drift checking
-(``install --check``), and the automation-level ``permissions`` profiles. This
-module is only the *declaration* the library acts on, plus the per-clone repo
-wiring it cannot know about: the two pre-commit hooks and the index's merge
-attribute.
+(``install --check``), removing them (``uninstall``), and the automation-level
+``permissions`` profiles. This module is only the *declaration* the library acts
+on, plus the per-clone repo wiring it cannot know about: the two pre-commit hooks
+and the index's merge attribute.
 """
 
 from __future__ import annotations

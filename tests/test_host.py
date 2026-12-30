@@ -254,6 +254,8 @@ def test_a_drifted_attribute_is_left_alone_until_forced(box: Sandbox) -> None:
 
 HOLDER = Path(".claude/skills/planners/SKILL.md")
 RULE = Path(".claude/rules/planners.md")
+CORE_RULE = Path(".claude/rules/planners-core.md")
+CODEX_HOLDER = Path(".agents/skills/planners/SKILL.md")
 
 
 def _plant(root: Path, relative: Path, stamp: str) -> Path:
@@ -337,19 +339,45 @@ def test_anything_else_is_refused_until_forced(box: Sandbox, stamp: str) -> None
     assert holder.read_text(encoding="utf-8") != planted
 
 
-def test_a_global_install_removes_the_local_copies(box: Sandbox) -> None:
-    """The README's upgrade note: a repo's own copies go when the install is global."""
+def test_a_global_install_removes_the_local_copies_a_harness_would_load_twice(
+    box: Sandbox,
+) -> None:
+    """The README's upgrade note: the rules and the Codex stub go, and the Claude
+    Code stub, which the global one takes precedence over, stays."""
     assert runner.invoke(app, ["install", "--local"]).exit_code == 0
-    holder, rule = box.repo / HOLDER, box.repo / RULE
-    assert holder.is_file()
-    assert rule.is_file()
+    removed = [RULE, CORE_RULE, CODEX_HOLDER]
+    for path in (HOLDER, *removed):
+        assert (box.repo / path).is_file(), path
 
     assert runner.invoke(app, ["install", "--global"]).exit_code == 0
 
-    assert not holder.exists()
-    assert not rule.exists()
-    assert (box.home / HOLDER).is_file()
-    assert (box.home / RULE).is_file()
+    assert (box.repo / HOLDER).is_file()
+    for path in removed:
+        assert not (box.repo / path).exists(), path
+    for path in (HOLDER, *removed):
+        assert (box.home / path).is_file(), path
+
+
+def test_uninstall_lists_then_removes_the_files_and_keeps_the_wiring(
+    box: Sandbox,
+) -> None:
+    """The README's account of `uninstall`."""
+    assert runner.invoke(app, ["install", "--local"]).exit_code == 0
+    generated = [HOLDER, CODEX_HOLDER, RULE, CORE_RULE]
+    wiring = [box.repo / ".gitattributes", box.repo / precommit.CONFIG]
+    before = [path.read_text(encoding="utf-8") for path in wiring]
+
+    listed = runner.invoke(app, ["uninstall", "--local"])
+    assert listed.exit_code == 1, listed.output
+    for path in generated:
+        assert path.as_posix() in listed.output
+        assert (box.repo / path).is_file(), path
+
+    done = runner.invoke(app, ["uninstall", "--local", "--yes"])
+    assert done.exit_code == 0, done.output
+    for path in generated:
+        assert not (box.repo / path).exists(), path
+    assert [path.read_text(encoding="utf-8") for path in wiring] == before
 
 
 def test_permissions_ladder() -> None:
@@ -364,7 +392,6 @@ def test_permissions_ladder() -> None:
     assert "Bash(gh pr merge:*)" in full.output
 
 
-CORE_RULE = Path(".claude/rules/planners-core.md")
 SCOPE = 'paths:\n  - "**/.planners/**"\n'
 
 

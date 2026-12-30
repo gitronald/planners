@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `planners uninstall` removes the files `planners install` generated, at one
+  location (`--global`, the default, or `--local`). Without `--yes` it lists what it
+  would remove and exits 1. The pre-commit hooks and the `.gitattributes` line are
+  left in place. Like `install`, it refuses to run outside a git repository.
+
+### Changed
+
+- Requires pkgskills 0.9.1. A global install keeps a repo's local Claude Code skill
+  stub, which the global one takes precedence over. It still removes the repo's local
+  rules and its local Codex skill stub.
+
 ## [0.20.0] - 2026-12-29
 
 ### Added
