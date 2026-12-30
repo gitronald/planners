@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The `add` skill gives three tests to run before a split into nested subplans is
+  committed: whether a later subplan deletes what an earlier one builds, which files
+  more than one subplan edits, and where the branch could merge and be used.
+
 ## [0.21.0] - 2026-12-30
 
 ### Added
