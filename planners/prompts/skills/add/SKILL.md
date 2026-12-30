@@ -151,6 +151,15 @@ nothing between them, and the command fills them in.
   subplan before another and the rest after it, e.g. `c (1-2) -> b -> c (3)`,
   is a sign that `c` is two subplans. Splitting by workstream reads well and
   orders badly; when the two disagree, split by order.
+- **The umbrella's Handoff names the next step, not the statuses.** It points to
+  the table for status, and holds what the table cannot: the next subplan and
+  why, on a line such as ``**Next:** `012a`, because ...``, the open questions,
+  and what is not verified.
+- **A question that stops a subplan blocks it.** When a question in the Handoff
+  must be answered before a subplan starts, set that subplan `blocked` as the
+  question is written (`{cli} subplans <N> --set <letter>=blocked`), and put the
+  question's number in the table's Note column. `{cli} subplans <N> --start
+  <letter>` then refuses it and prints the Note.
 - **An empty `branch` means the umbrella's branch.** One PR for the effort does
   not mean every step lands through it. A step that lands in another repo
   records that branch, and the PR URL in an optional `pr`. Parallel steps that

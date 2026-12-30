@@ -152,7 +152,9 @@ decision, a manual check, access only they have. It is an open state, so
 - **A nested subplan:** `{cli} subplans {NNN} --set <letter>=blocked`. Write
   what it waits on in the Note column of its row in the umbrella's table, by
   hand: the command writes the Status column and no other. When the wait is a
-  question, put it in the umbrella's `## Handoff` as well. Commit
+  question, write it in the umbrella's `## Handoff`, give its number in the Note
+  (`question 2`), and make both edits and the status change together, since a
+  question that only the Handoff records does not stop the subplan. Commit
   `plan [block]: {NNN}<letter> - <step>`. When the wait is over, clear the Note by
   hand and set the status back: `--set <letter>=draft` for a subplan that had not
   started, which `--start` then takes, or `--set <letter>=active` for one that

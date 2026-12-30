@@ -140,6 +140,14 @@ umbrella's table disagrees with the subplan frontmatter. Work through the
 subplans in that order, each as *Implementing one nested subplan* describes.
 Fan them out to subagents only when the user asks for subagents or a workflow.
 
+**A subplan's end is a stopping point.** The session may end after any
+`--finish`, once that change is committed, the umbrella's Handoff is current, and
+both are pushed. A run of more than a few subplans should end one there: a long
+session loses its early context, and the plan does not. The next session starts
+from `{cli} subplans {NNN}`, which gives the statuses and the order, and the
+Handoff, which gives the next subplan, the open questions, and what is not
+verified. Say in the report which subplan comes next.
+
 **When the user asks for subagents or a workflow**, on any plan, run
 `{cli} doc orchestrated-run` and follow it before launching an agent.
 
@@ -277,8 +285,17 @@ to create.
    work, so the entry rides with the change it describes. `--commit` commits
    them alone, as `plan [log]: 012d - <step>`, for a subplan whose work is
    already committed or changed no file. Finish it only when its checks ran
-   and passed. A step waiting on a person is `blocked`, with what it waits on
-   in the table's Note column. A step that lands through a PR of its own (its
-   `pr:` is set) is marked `{cli} implemented 012d` when that PR is ready for
-   review, which writes its status and Log entry, regenerates the umbrella's
-   table, and takes that PR out of draft; it is finished once the PR merges.
+   and passed.
+
+   Then bring the umbrella's `## Handoff` current: name the next subplan and why,
+   answer or add the questions, and list what is not verified. Leave the statuses
+   to the table. Commit the rewrite with the work, or after that commit with
+   `{cli} handoff 012`, which refuses while the plan file has any other change.
+   `--finish` prints a reminder when the Handoff still names this subplan as the
+   next one.
+
+   A step waiting on a person is `blocked`, with what it waits on in the table's
+   Note column. A step that lands through a PR of its own (its `pr:` is set) is
+   marked `{cli} implemented 012d` when that PR is ready for review, which writes
+   its status and Log entry, regenerates the umbrella's table, and takes that PR
+   out of draft; it is finished once the PR merges.

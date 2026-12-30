@@ -33,6 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The `add` skill gives three tests to run before a split into nested subplans is
   committed: whether a later subplan deletes what an earlier one builds, which files
   more than one subplan edits, and where the branch could merge and be used.
+- The rule and the `add` skill say that an umbrella's Handoff names the next subplan and
+  leaves the statuses to the generated table, and that a question a subplan waits on sets
+  that subplan `blocked`, with the question's number in the table's Note column.
+- The `implement` skill says that a session may end after any subplan, that a run of more
+  than a few should, and what the next session starts from.
 - `planners implemented` on an umbrella warns when a nested subplan is `draft`, `active`,
   or `blocked`.
 

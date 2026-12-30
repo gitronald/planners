@@ -99,7 +99,8 @@ they have. `{cli} block {NNN}` sets it, on the plan's feature branch once it has
 from `implemented`, which waits on a person to accept finished work;
 `blocked` waits for something the work itself needs. It is an open state like `active`, so `concluded` stays empty and nothing closes over
 it. It is distinct from `draft` (not started) and `inactive` (set aside). Say what it waits on:
-in the plan's Handoff section, or for a nested subplan in the Note column of the umbrella's table.
+in the plan's Handoff section, or for a nested subplan in the Note column of the umbrella's table
+(the question's number, when it waits on one).
 Use `inactive` for a plan that is parked or set aside without being implemented — considered
 and deliberately shelved (e.g., it resolved to a one-line caveat, or describes a feature since
 removed upstream) — but not formally closed and **may be revisited**. An `inactive` plan keeps
@@ -176,6 +177,19 @@ The test of a Handoff section is that a fresh session can start from "continue p
 nothing else. A pick-up prompt that has to restate the state is a sign the section is missing
 something.
 
+**An umbrella's Handoff names the next step, not the statuses.** The generated subplan table
+holds each subplan's status, and a copy of it in the Handoff goes stale at the next change. The
+Handoff points to the table and holds what the table cannot: the next subplan and why, on a
+line such as ``**Next:** `012d`, because ...``, the open questions, and what is not verified.
+Bring it current at each subplan's end; `{cli} subplans {NNN} --finish <letter>` prints a
+reminder when it still names the subplan just finished as the next one.
+
+**A question that stops a subplan blocks it.** When a question must be answered before a
+subplan starts, set the subplan `blocked` in the same edit that writes the question, and put
+the question's number in the Note column of its row. `{cli} subplans {NNN} --start <letter>`
+refuses a `blocked` subplan and prints the Note. A question that only the Handoff records
+stops nothing.
+
 `{cli} handoff {NNN}` commits a rewritten Handoff, and refuses when the plan file changed
 anywhere outside the section. A rewrite made beside other changes needs no commit of its own.
 
@@ -227,7 +241,8 @@ by hand when made by mistake.
   effort is.
 - **An umbrella does not close over an unfinished subplan.** `{cli} subplans <NNN>
   --require-closed` and `{cli} retire <NNN>` refuse while one is `draft`, `active`,
-  `implemented`, or `blocked`. A step carried to a follow-up plan closes as `retired` with
+  `implemented`, or `blocked`. `{cli} implemented <NNN>` only warns about one that is `draft`,
+  `active`, or `blocked`. A step carried to a follow-up plan closes as `retired` with
   `moved_to` (`{cli} retire <NNN><letter> --into <NNN>`); one partly done closes as `done`
   with what moved named in the Note column.
 
