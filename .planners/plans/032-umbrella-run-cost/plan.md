@@ -1,7 +1,7 @@
 ---
 id: 32
 slug: umbrella-run-cost
-status: active
+status: implemented
 branch: feature/032-umbrella-run-cost
 created: 2026-12-08T01:45:31-08:00
 concluded:
@@ -167,6 +167,7 @@ easy to miss or the step is awkward. The rest are things the text does not cover
 - **2026-12-30T14:43:50-08:00** — Ran the full checks at `8a22901`, with `dev` unmoved since the activation, so there was no base to merge.
   - `ruff format --check`, `ruff check`, `pyrefly check`, `planners validate .`, and `pytest` all exit 0: 1025 tests, coverage 95.6%.
   - Not verified: listed in the Handoff.
+- **2026-12-30T14:43:52-08:00** — Implemented: 12 commits ahead of `dev`.
 
 ## Handoff
 
