@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Requires pkgskills 0.9.1. A global install keeps a repo's local Claude Code skill
   stub, which the global one takes precedence over. It still removes the repo's local
   rules and its local Codex skill stub.
+- `planners install` accepts a skill name, and `planners install planners` writes the
+  skill stubs and both rules but not the hooks or the `.gitattributes` line. The
+  install without a name is the supported form.
 
 ## [0.20.0] - 2026-12-29
 

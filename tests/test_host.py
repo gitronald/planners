@@ -358,6 +358,25 @@ def test_a_global_install_removes_the_local_copies_a_harness_would_load_twice(
         assert (box.home / path).is_file(), path
 
 
+def test_a_named_install_brings_the_rules_but_not_the_repo_wiring(
+    box: Sandbox,
+) -> None:
+    """The skill declares the rules it needs, so its name covers them."""
+    result = runner.invoke(app, ["install", "planners", "--local"])
+    assert result.exit_code == 0, result.output
+
+    for path in (HOLDER, CODEX_HOLDER, RULE, CORE_RULE):
+        assert (box.repo / path).is_file(), path
+    assert not (box.repo / ".gitattributes").exists()
+    assert not (box.repo / precommit.CONFIG).exists()
+
+    named = runner.invoke(app, ["install", "planners", "--local", "--check"])
+    assert named.exit_code == 0, named.output
+    (box.repo / CORE_RULE).unlink()
+    named = runner.invoke(app, ["install", "planners", "--local", "--check"])
+    assert named.exit_code == 1, named.output
+
+
 def test_uninstall_lists_then_removes_the_files_and_keeps_the_wiring(
     box: Sandbox,
 ) -> None:

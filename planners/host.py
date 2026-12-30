@@ -188,6 +188,9 @@ HOST = Host(
             name="planners",
             sources=tuple(f"skills/{name}/SKILL.md" for name in SKILL_NAMES),
             description=HOLDER_DESCRIPTION,
+            # The skill works by the convention these rules hold, so a named install
+            # brings them too.
+            needs=("planners", "planners-core"),
         ),
         Rule(name="planners", source="rules/planners.md"),
         # The full rule is scoped to plan files by its `paths` frontmatter, so this

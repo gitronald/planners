@@ -78,3 +78,9 @@ home directory:
   - Base: `dev` at `bc38fa2`
   - Worktree: `.worktrees/031-pkgskills-named-install`
   - PR: pending
+- **2026-12-30T12:56:49-08:00** — Took pkgskills 0.9.1 as the floor, the latest release, and both recommended decisions.
+
+  - Decision 1: the skill declares `needs` on `planners` and `planners-core`, with a test that a named install writes both rules and no repo wiring
+  - Decision 2: the README says in one sentence to install without a skill name
+  - Not foreseen by the plan: pkgskills 0.8.0 also mounts `planners uninstall`. It is kept under the guard that refuses outside a git repository, as `install` is, and is covered by tests, the README, and the changelog
+  - Checks: 934 tests pass, coverage 95%, ruff, pyrefly, and `planners validate` clean
