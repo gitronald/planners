@@ -339,6 +339,31 @@ def test_finish_commit_again_after_a_failed_commit_writes_no_second_entry(
     assert "subplan 012b is done; only an active or implemented" in closed.output
 
 
+def test_finish_still_writes_the_entry_after_set_marked_it_done(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Set done by hand, with no entry: taking that for an earlier `--finish` would
+    # drop the note and say it was written.
+    plan_dir = _repo(tmp_path, {"b-build": "active"})
+    monkeypatch.chdir(tmp_path)
+    assert runner.invoke(app, ["subplans", "012", "--set", "b=done"]).exit_code == 0
+    args = ["subplans", "012", "--finish", "b"]
+    result = runner.invoke(app, args, input="Built it.\n")
+    assert result.exit_code == 0, result.output
+    text = (plan_dir / "subplans" / "b-build.md").read_text(encoding="utf-8")
+    assert text.count("Built it.") == 1
+
+    # With the entry in place a second call has nothing to add, only to commit.
+    again = runner.invoke(app, args, input="Built it.\n")
+    assert again.exit_code == 1
+    assert "subplan 012b is done; only" in again.output
+    committed = runner.invoke(app, [*args, "--commit"], input="Built it.\n")
+    assert committed.exit_code == 0, committed.output
+    text = (plan_dir / "subplans" / "b-build.md").read_text(encoding="utf-8")
+    assert text.count("Built it.") == 1
+    assert git_out(tmp_path, "status", "--porcelain") == ""
+
+
 @pytest.mark.parametrize("status", ["draft", "blocked", "done", "inactive", "retired"])
 def test_finish_refuses_a_subplan_that_is_not_under_way(
     status: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

@@ -254,12 +254,12 @@ to create.
    ```
 
    It sets the subplan `active`, regenerates the umbrella's table, and commits
-   both as `plan [activate]: 012d - <step>`. It refuses while a subplan in
-   `needs` is not `done`, and while the subplan is `blocked`, when it prints the
-   table's Note. When the user says to start one anyway, or a subplan that was
-   under way comes back from `blocked`, run `{cli} subplans 012 --set d=active`
-   first: `--start` then commits that change. Never edit the table's Status
-   column by hand.
+   both as `plan [activate]: 012d - <step>`, with any other edit the umbrella's
+   file has. It refuses while a subplan in `needs` is not `done`, and while the
+   subplan is `blocked`, when it prints the table's Note. When the user says to
+   start one anyway, or a subplan that was under way comes back from `blocked`,
+   run `{cli} subplans 012 --set d=active` first: `--start` then commits that
+   change. Never edit the table's Status column by hand.
 4. **Re-read the subplan against the branch as it stands.** Subplans are written
    together, before any of them runs, so the later ones go stale as the earlier
    ones land: names that have changed, numbers that have moved, work that is no
