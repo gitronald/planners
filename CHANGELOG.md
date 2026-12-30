@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-30
+
 ### Added
 
 - `planners uninstall` removes the files `planners install` generated, at one
