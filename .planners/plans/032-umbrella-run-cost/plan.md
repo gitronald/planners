@@ -144,3 +144,10 @@ easy to miss or the step is awkward. The rest are things the text does not cover
   - Worktree: `.worktrees/032-umbrella-run-cost`
   - PR: pending
 - **2026-12-30T14:24:07-08:00** — Run as a pipeline. No review or close was named, so the defaults apply: one full review by a worker that did not write the code, a stop for the owner's approval, then the close through the PR into dev. Open questions 1 to 3 were not answered before the start; the work takes a reversible default for each and lists it in the Handoff for that stop.
+- **2026-12-30T14:27:07-08:00** — Ran the plan's first checks against the code at `eeef996`, and reread its claims there.
+  - `planners implemented` on an umbrella never reads its subplans. `conclude` and `retire` refuse over an unfinished one, so `implemented` gets the warning the plan describes, for one that is `draft`, `active`, or `blocked`.
+  - `planners log {NNN}<letter>` already commits `plan [log]: {NNN}<letter> - <step>`, so `--finish --commit` shares that code, along with the check for local paths and the repair of a stale index.
+  - The rule names two subjects a session writes by hand, as the plan says, but there is a third: the `update` skill gives `plan [block]: {NNN}<letter> - <step>` for a nested subplan set to `blocked`. The rule will list it. The hand-written `plan [activate]` subject goes away, since `--start` writes it.
+  - The guide's command table is the Usage section of `README.md`.
+  - The base has not moved since the activation. The suite passes there: 940 tests, coverage 95%.
+  - Open questions, with the default taken for each: (1) `--finish --commit` keeps the `plan [log]` subject, which exists already; (2) `--finish` reminds and does not refuse, as decision 3 says; (3) the skill says that a run of more than a few subplans should stop at a boundary, with no fixed number, as decision 4 says.
