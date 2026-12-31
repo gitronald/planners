@@ -3189,14 +3189,6 @@ def _start_subplan(root: Path, plan: Path, letter: str) -> None:
     )
 
 
-def _log_changed(root: Path, path: Path, text: str) -> bool:
-    """True when ``path``'s Log, read as ``text``, is not the one ``HEAD`` has."""
-    # `./` reads the path from `root`, as `_frontmatter_at_head` does.
-    before = proc.git_out(root, ["show", f"HEAD:./{path.relative_to(root).as_posix()}"])
-    log = _split_section(text, "Log")[1]
-    return before is None or log != _split_section(before, "Log")[1]
-
-
 def _finish_subplan(
     root: Path, plan: Path, letter: str, *, commit: bool, allow_local_paths: bool
 ) -> None:
@@ -3204,9 +3196,8 @@ def _finish_subplan(
 
     The files are left for the work's last commit unless ``commit`` is set. A subplan
     that is ``done`` here and not yet at HEAD was changed by an earlier run, or by
-    ``--set``. When its Log gained an entry too, ``commit`` commits what is there and
-    stdin is not read, since reading it would write the entry twice. When it did not,
-    the entry is still owed, and is written now.
+    ``--set``, and is taken as well. Its note is written then too, unless the Log
+    already ends with it, which is what a run whose commit failed leaves behind.
     """
     path, text, sub = _one_subplan(root, plan, letter, "--finish")
     umbrella = _read_plan(root, plan)
@@ -3216,11 +3207,7 @@ def _finish_subplan(
     # are written, with the work, and that is on its branch.
     _refuse_off_branch(root, umbrella, sub, label)
     pending = _resuming(root, path, sub.status, Status.done, no_commit=False)
-    logged = pending and _log_changed(root, path, text)
-    resuming = logged and commit
-    owed = pending and not logged
-    under_way = sub.status in (Status.active, Status.implemented)
-    if not (under_way or owed or resuming):
+    if sub.status not in (Status.active, Status.implemented) and not pending:
         _err(
             f"subplan {label} is {sub.status.value}; only an active or implemented "
             "subplan can be finished."
@@ -3229,14 +3216,14 @@ def _finish_subplan(
     if commit:
         _refuse_loose_siblings(root, plan, path, label)
 
-    if resuming:
+    entry = _note_entry(sys.stdin.read(), allow_local_paths=allow_local_paths)
+    if pending and entries.ends_with_entry(_split_section(text, "Log")[1], entry):
         _sync_subplans(root, plan, {})
         typer.echo(
-            f"committing the earlier change to {_shown(path, root)}; its Log entry is "
-            "already written, so the note on stdin is not read"
+            f"{_shown(path, root)} is already done and its Log already ends with this "
+            "entry; it is not written again"
         )
     else:
-        entry = _note_entry(sys.stdin.read(), allow_local_paths=allow_local_paths)
         updated = set_frontmatter_key(text, "status", Status.done.value)
         _sync_subplans(root, plan, {path: _append_log(updated, entry)})
         typer.echo(f"logged to {_shown(path, root)} and set it to done")

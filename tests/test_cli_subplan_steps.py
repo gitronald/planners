@@ -309,45 +309,79 @@ def test_finish_commit_again_after_a_failed_commit_writes_no_second_entry(
     monkeypatch.chdir(tmp_path)
     hook = _reject_commits(tmp_path)
     args = ["subplans", "012", "--finish", "b", "--commit"]
-    assert runner.invoke(app, args, input="Built it.\n").exit_code == 1
+    note = "Built it.\n- Gaps: one\n\n- Not verified: Windows\n"
+    assert runner.invoke(app, args, input=note).exit_code == 1
     hook.unlink()
 
-    retried = runner.invoke(app, args, input="Built it.\n")
+    # The re-run is later, so its stamp differs and only the note is compared.
+    monkeypatch.setattr(cli_mod, "_now", lambda: "2026-07-01T09:05:00-07:00")
+    retried = runner.invoke(app, args, input=note)
     assert retried.exit_code == 0, retried.output
-    assert "the note on stdin is not read" in retried.output
+    assert "its Log already ends with this entry" in retried.output
     text = (plan_dir / "subplans" / "b-build.md").read_text(encoding="utf-8")
     assert text.count("Built it.") == 1
     assert _subject(tmp_path) == "plan [log]: 012b - build"
+    assert git_out(tmp_path, "status", "--porcelain") == ""
 
     # Once HEAD has it as done, there is nothing left to finish.
-    closed = runner.invoke(app, args, input="Built it.\n")
+    closed = runner.invoke(app, args, input=note)
     assert closed.exit_code == 1
     assert "subplan 012b is done; only an active or implemented" in closed.output
 
 
-def test_finish_still_writes_the_entry_after_set_marked_it_done(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("commit", [[], ["--commit"]], ids=["", "commit"])
+@pytest.mark.parametrize("earlier", ["Half way.", "Built it. Mostly."])
+def test_finish_writes_the_note_after_another_entry_and_set(
+    earlier: str, commit: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Set done by hand, with no entry: taking that for an earlier `--finish` would
-    # drop the note and say it was written.
+    # An uncommitted entry that is not this note does not stand in for it.
     plan_dir = _repo(tmp_path, {"b-build": "active"})
     monkeypatch.chdir(tmp_path)
-    assert runner.invoke(app, ["subplans", "012", "--set", "b=done"]).exit_code == 0
-    args = ["subplans", "012", "--finish", "b"]
+    for args in (
+        ["log", "012b", earlier, "--no-commit"],
+        ["subplans", "012", "--set", "b=done"],
+    ):
+        assert runner.invoke(app, args).exit_code == 0
+    args = ["subplans", "012", "--finish", "b", *commit]
     result = runner.invoke(app, args, input="Built it.\n")
     assert result.exit_code == 0, result.output
+    assert "logged to" in result.output
     text = (plan_dir / "subplans" / "b-build.md").read_text(encoding="utf-8")
-    assert text.count("Built it.") == 1
+    assert text.endswith(f"- **{_NOW}** — {earlier}\n- **{_NOW}** — Built it.\n")
 
-    # With the entry in place a second call has nothing to add, only to commit.
-    again = runner.invoke(app, args, input="Built it.\n")
-    assert again.exit_code == 1
-    assert "subplan 012b is done; only" in again.output
-    committed = runner.invoke(app, [*args, "--commit"], input="Built it.\n")
-    assert committed.exit_code == 0, committed.output
-    text = (plan_dir / "subplans" / "b-build.md").read_text(encoding="utf-8")
-    assert text.count("Built it.") == 1
+
+def test_finish_writes_the_note_of_a_new_subplan_that_set_marked_done(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # HEAD has no such file, which is not a sign that its Log gained an entry.
+    plan_dir = _repo(tmp_path, {"b-build": "done"})
+    monkeypatch.chdir(tmp_path)
+    for args in (
+        ["add", "doc", "--parent", "12", "--nested", "--no-commit"],
+        ["subplans", "012", "--set", "c=done"],
+    ):
+        assert runner.invoke(app, args).exit_code == 0
+    args = ["subplans", "012", "--finish", "c", "--commit"]
+    result = runner.invoke(app, args, input="Written.\n")
+    assert result.exit_code == 0, result.output
+    text = (plan_dir / "subplans" / "c-doc.md").read_text(encoding="utf-8")
+    assert text.endswith(f"## Log\n\n- **{_NOW}** — Written.\n")
     assert git_out(tmp_path, "status", "--porcelain") == ""
+
+
+def test_finish_again_before_the_commit_adds_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_dir = _repo(tmp_path, {"b-build": "active"})
+    monkeypatch.chdir(tmp_path)
+    args = ["subplans", "012", "--finish", "b"]
+    assert runner.invoke(app, args, input="Built it.\n").exit_code == 0
+    before = _snapshot(plan_dir)
+    again = runner.invoke(app, args, input="Built it.\n")
+    assert again.exit_code == 0, again.output
+    assert "its Log already ends with this entry" in again.output
+    assert "commit them with the work: git add" in again.output
+    assert _snapshot(plan_dir) == before
 
 
 @pytest.mark.parametrize("status", ["draft", "blocked", "done", "inactive", "retired"])

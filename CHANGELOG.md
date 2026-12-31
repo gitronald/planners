@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `planners subplans <NNN> --finish <letter>` appends the Log entry given on stdin, sets
   the subplan `done`, and regenerates the table. It leaves the files uncommitted, to go
   in with the work, and prints the `git add` line for them; `--commit` commits them alone
-  as `plan [log]: {NNN}<letter> - <step>`. It prints a reminder when the umbrella's
+  as `plan [log]: {NNN}<letter> - <step>`. Run again with the same note after a commit
+  that failed, it does not write the entry twice. It prints a reminder when the umbrella's
   Handoff still names that subplan as the next one. It refuses a note that names a local
   path, as `log` does, unless `--allow-local-paths` is given, and, like `--start`, a
   checkout that is not on the branch of the work.
