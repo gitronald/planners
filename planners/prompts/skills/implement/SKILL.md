@@ -52,8 +52,8 @@ puts the work somewhere other than `.worktrees/<NNN>-<slug>`.
 Each step (`base`, `activate`, `ignore`, `push-base`, `branch`, `worktree`,
 `setup`, `push`, `pr`) reads its result first and prints one line, `done`,
 `ran`, `waiting`, or `skipped`, with what it settled. `setup` runs
-`.planners/hooks/post-worktree` when the repo has one, else copies `.claude/`
-and runs `uv sync`.
+`.planners/hooks/post-worktree` when the repo has one, else copies `.claude/`,
+runs `uv sync`, and makes the symlinks a committed `.symlinks.toml` records.
 
 **After any interruption, run it again.** The output is the resume record, so a lost
 VM, a refused command, or a context reset costs one re-run. Do not edit the
@@ -95,11 +95,21 @@ frontmatter, run `{cli} index`, or redo a step by hand.
 **Read the `note:` lines under `setup`.** A worktree has the tracked files and nothing
 else, and the rest is per-repo knowledge, so `start` reports what it does not guess: a
 dependency on a relative path (`path = "../lib"`, which resolves from the main checkout
-and not a worktree), a top-level symlink the worktree lacks, an environment no
-`uv.lock` describes. Deal with each as the repo's own instructions say. A repo that
-needs more than the defaults says so once, in an executable
+and not a worktree), a top-level symlink the worktree still lacks, an environment no
+`uv.lock` describes. Deal with each as the repo's own instructions say.
+
+**Recorded symlinks.** In a repo with a `.symlinks.toml` and no hook, `start` runs
+`uvx repotemplates symlink create`, which fetches
+[repotemplates](https://github.com/gitronald/repotemplates) when it is not installed.
+A symlink it could not make or read does not stop the run: a note gives its state, the
+reason, and the command. Settle that before running anything that reads or writes
+through the symlink, since a tool that creates its output folder makes a real one in
+its place. A re-run of `start` does not try again, so run the command in the note. It
+may ask which folder to link to, and that answer is the user's.
+
+A repo that needs more than the defaults says so once, in an executable
 `.planners/hooks/post-worktree`, which `start` runs from inside the new worktree in
-place of its defaults.
+place of its defaults, the recorded symlinks included.
 
 **Other remotes.** `{cli} remote` names what `origin` is, from its URL and config:
 `github`, `single-branch` (a hosted editor's git bridge that takes one branch, where
@@ -139,6 +149,14 @@ lists each subplan with its status and the execution order, and fails when the
 umbrella's table disagrees with the subplan frontmatter. Work through the
 subplans in that order, each as *Implementing one nested subplan* describes.
 Fan them out to subagents only when the user asks for subagents or a workflow.
+
+**A subplan's end is a stopping point.** The session may end after any
+`--finish`, once that change is committed, the umbrella's Handoff is current, and
+both are pushed. A run of more than a few subplans should end one there: a long
+session loses its early context, and the plan does not. The next session starts
+from `{cli} subplans {NNN}`, which gives the statuses and the order, and the
+Handoff, which gives the next subplan, the open questions, and what is not
+verified. Say in the report which subplan comes next.
 
 **When the user asks for subagents or a workflow**, on any plan, run
 `{cli} doc orchestrated-run` and follow it before launching an agent.
@@ -208,9 +226,10 @@ of <base>` Log entry, refreshes the index, commits `plan [implemented]: {NNN} -
 <slug>` on the feature branch, and takes the PR out of draft with `gh pr ready`.
 It refuses while the branch has uncommitted changes or unpushed commits, and
 says which. It also refuses on the mainline or a detached HEAD, so the status
-always matches what the reviewer sees. Push its commit so the PR shows it. A
-failing `gh pr ready` is reported as a warning with the commit kept; run it by
-hand.
+always matches what the reviewer sees. On an umbrella it warns, and does not
+refuse, when a nested subplan is still `draft`, `active`, or `blocked`. Push its
+commit so the PR shows it. A failing `gh pr ready` is reported as a warning with
+the commit kept; run it by hand.
 
 `implemented` closes nothing. The merge, Retrospective, and `concluded` stay
 with `/planners close`, which runs only when the user asks for it.
@@ -238,16 +257,25 @@ to create.
    first (the steps above). Work in the umbrella's worktree, on its branch.
 2. **Check what it needs.** `{cli} subplans 012` prints each subplan's `needs`.
    A subplan whose needs are not `done` waits, unless the user says otherwise.
-3. **Mark it active, and commit that.**
+3. **Start it**, from the umbrella's worktree:
 
    ```bash
-   {cli} subplans 012 --set d=active
-   git add .planners/plans/012-<slug>/ && git commit -m "plan [activate]: 012d - <step>"
+   {cli} subplans 012 --start d
    ```
 
-   `--set` changes the subplan's frontmatter and regenerates the umbrella's
-   table in the same step, so the two cannot be updated apart. Never edit the
-   table's Status column by hand.
+   It sets the subplan `active`, regenerates the umbrella's table, and commits
+   both as `plan [activate]: 012d - <step>`, with any other edit the umbrella's
+   file has. It refuses while a subplan in `needs` is not `done`, and while the
+   subplan is `blocked`, when it prints the table's Note. When the user says to
+   start one anyway, or a subplan that was under way comes back from `blocked`,
+   run `{cli} subplans 012 --set d=active` first: `--start` then commits that
+   change. Never edit the table's Status column by hand.
+
+   It refuses on any branch but the one the umbrella or the subplan records, as
+   `--finish` does. It also refuses while another subplan has a status that is not committed, as
+   after a `--finish` whose files still wait for their commit, and prints the
+   `git add` line for it. The commit carries the umbrella's whole table, which
+   would otherwise say something that no committed file does.
 4. **Re-read the subplan against the branch as it stands.** Subplans are written
    together, before any of them runs, so the later ones go stale as the earlier
    ones land: names that have changed, numbers that have moved, work that is no
@@ -256,14 +284,35 @@ to create.
 5. **Do the work**, committing in logical chunks. A subplan with a `branch` of
    its own works on that sub-branch, in its own worktree, and merges back into
    the umbrella's branch with `--no-ff`.
-6. **Close it when its own work is finished**, not when the effort is: append
-   its Log entry with `{cli} log 012d -` (the note on stdin), then
-   `{cli} subplans 012 --set d=done`. The command stamps the entry from the
-   clock, as it does every Log entry, and the headings the `add` skill suggests
-   go inside it as nested lines. Mark it done only when
-   its checks ran and passed. A step waiting on a person is `blocked`, with what
-   it waits on in the table's Note column. A step that lands through a PR of its
-   own (its `pr:` is set) is marked `{cli} implemented 012d` when that PR is
-   ready for review, which writes its status and Log entry, regenerates the
-   umbrella's table, and takes that PR out of draft; it is set `done` once the
-   PR merges.
+6. **Finish it when its own work is finished**, not when the effort is, with its
+   Log entry on stdin:
+
+   ```bash
+   {cli} subplans 012 --finish d <<'EOF'
+   <sentence>
+   - <heading>: <detail>
+   EOF
+   ```
+
+   It stamps the entry from the clock, sets the subplan `done`, and
+   regenerates the umbrella's table. The headings the `add` skill suggests go
+   inside the entry as nested lines. It leaves the plan files uncommitted and
+   prints the `git add` line for them: run it before the last commit of the
+   work, so the entry rides with the change it describes. `--commit` commits
+   them alone, as `plan [log]: 012d - <step>`, for a subplan whose work is
+   already committed or changed no file, with the same refusal over another
+   subplan's uncommitted status. Finish it only when its checks ran
+   and passed.
+
+   Then bring the umbrella's `## Handoff` current: name the next subplan and why,
+   answer or add the questions, and list what is not verified. Leave the statuses
+   to the table. Commit the rewrite with the work, or after that commit with
+   `{cli} handoff 012`, which refuses while the plan file has any other change.
+   `--finish` prints a reminder when the Handoff still names this subplan as the
+   next one.
+
+   A step waiting on a person is `blocked`, with what it waits on in the table's
+   Note column. A step that lands through a PR of its own (its `pr:` is set) is
+   marked `{cli} implemented 012d` when that PR is ready for review, which writes
+   its status and Log entry, regenerates the umbrella's table, and takes that PR
+   out of draft; it is finished once the PR merges.

@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-30
+
+### Added
+
+- `planners start` makes the symlinks a repo records in `.symlinks.toml` in the new
+  worktree, by running `uvx repotemplates symlink create`. `uvx` fetches `repotemplates`
+  when it is not installed. A symlink that cannot be made or read, or a command that takes
+  over 60 seconds, ends in a note with the command to run, and the run goes on. A repo with
+  no `.symlinks.toml`, or with a `.planners/hooks/post-worktree`, is set up as before.
+- `planners subplans <NNN> --start <letter>` sets a nested subplan `active`, regenerates
+  the umbrella's table, and commits `plan [activate]: {NNN}<letter> - <step>`, which a
+  session used to write by hand. It refuses a `blocked` subplan, printing the table's
+  Note, one that needs a subplan that is not `done`, an umbrella that is not `active`,
+  and a checkout that is not on the branch of the work. A subplan already set `active`
+  with `--set` and not committed has that change committed.
+- `planners subplans <NNN> --finish <letter>` appends the Log entry given on stdin, sets
+  the subplan `done`, and regenerates the table. It leaves the files uncommitted, to go
+  in with the work, and prints the `git add` line for them; `--commit` commits them alone
+  as `plan [log]: {NNN}<letter> - <step>`. Run again with the same note after a commit
+  that failed, it does not write the entry twice. It prints a reminder when the umbrella's
+  Handoff still names that subplan as the next one. It refuses a note that names a local
+  path, as `log` does, unless `--allow-local-paths` is given, and, like `--start`, a
+  checkout that is not on the branch of the work.
+- `--start`, and `--finish` with `--commit`, refuse while another subplan of the umbrella
+  has a status that is not committed, and print the `git add` line for it: the commit
+  carries the umbrella's table, whose row would otherwise precede the subplan's file.
+- `planners handoff <NNN>` commits a rewritten `## Handoff` as
+  `plan [handoff]: {NNN} - <slug>`. It refuses when the plan file changed anywhere
+  outside that section, and when the section did not change.
+- `planners subplans <NNN> --open` prints, by letter, what each subplan's Log holds under
+  *Deferred*, *Gaps*, *Not verified*, and *Surprises*, and names the subplans that hold
+  nothing there. It only reads.
+
+### Changed
+
+- The `add` skill gives three tests to run before a split into nested subplans is
+  committed: whether a later subplan deletes what an earlier one builds, which files
+  more than one subplan edits, and where the branch could merge and be used.
+- The rule and the `add` skill say that an umbrella's Handoff names the next subplan and
+  leaves the statuses to the generated table, and that a question a subplan waits on sets
+  that subplan `blocked`, with the question's number in the table's Note column.
+- The `implement` skill says that a session may end after any subplan, that a run of more
+  than a few should, and what the next session starts from.
+- `planners implemented` on an umbrella warns when a nested subplan is `draft`, `active`,
+  or `blocked`.
+
 ## [0.21.0] - 2026-12-30
 
 ### Added

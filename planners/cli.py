@@ -1,10 +1,10 @@
 """planners CLI — the documented entry point for the plan-file lifecycle.
 
 Commands: ``add``, ``finalize``, ``start``, ``activate``, ``set-pr``,
-``implemented``, ``finish``, ``retire``, ``block``, ``log``, ``conclude``, ``subplans``,
-``review``, ``base``, ``remote``, ``index``, ``list``, ``schema``, and ``validate``,
-plus ``skill``, ``rule``, ``doc``, ``install``, ``uninstall``, and
-``permissions``, which :func:`pkgskills.register` mounts from
+``implemented``, ``finish``, ``retire``, ``block``, ``log``, ``handoff``,
+``conclude``, ``subplans``, ``review``, ``base``, ``remote``, ``index``, ``list``,
+``schema``, and ``validate``, plus ``skill``, ``rule``, ``doc``, ``install``,
+``uninstall``, and ``permissions``, which :func:`pkgskills.register` mounts from
 :data:`planners.host.HOST`. Writing plan files is confined to this
 module; the schema, index, body, and Log-entry transforms stay pure. Every shell-out,
 here and in the modules that run git or gh for a command (``base``, ``ahead``,
@@ -19,6 +19,7 @@ import secrets
 import shlex
 import shutil
 import sys
+import textwrap
 import time
 from collections.abc import Sequence
 from dataclasses import asdict
@@ -354,8 +355,9 @@ def _resolve_plan(plans_dir: Path, ref: str) -> Path:
         number, letter = found.label[:-1], found.label[-1]
         _err(
             f"{found.label} is a nested subplan of plan {number}, not a plan of "
-            f"its own; set its status with `planners subplans {number} --set "
-            f"{letter}=<status>`."
+            f"its own. `planners subplans {number} --start {letter}` and `--finish "
+            f"{letter}` take it through its work, and `planners subplans {number} "
+            f"--set {letter}=<status>` makes any other change of status."
         )
         raise typer.Exit(1)
     return found.plan
@@ -508,7 +510,7 @@ def _statuses(values: list[str] | None) -> tuple[Status, ...]:
         raise typer.Exit(1) from None
 
 
-def _git(root: Path, args: list[str]) -> None:
+def _git(root: Path, args: list[str], *, rerun: bool = False) -> None:
     """Run a git command in ``root``, with arguments as a list (never shell=True).
 
     ``root`` is explicit rather than inherited from the process directory, and
@@ -527,12 +529,16 @@ def _git(root: Path, args: list[str]) -> None:
     missing directory raises the *same* ``FileNotFoundError`` as a missing git
     binary. ``root.is_dir()`` separates the two, so the message names the real
     cause instead of sending the user to install a git they already have.
+
+    ``rerun`` is for a command that has no ``--no-commit`` and finishes a failed
+    commit when it is run again, so the message says that in its place.
     """
     try:
         result = proc.run(root, ["git", *args])
     except FileNotFoundError:
         if root.is_dir():
-            _err("git not found on PATH; install git or re-run with --no-commit.")
+            instead = "" if rerun else " or re-run with --no-commit"
+            _err(f"git not found on PATH; install git{instead}.")
         else:
             _err(f"cannot run git: {root} is no longer a directory.")
         raise typer.Exit(1) from None
@@ -541,22 +547,27 @@ def _git(root: Path, args: list[str]) -> None:
         raise typer.Exit(1) from None
     if result.returncode != 0:
         joined = " ".join(args)
-        _err(
-            f"`git {joined}` failed (exit {result.returncode}); "
-            "the plan file was written — commit it manually or use --no-commit."
+        then = (
+            "the change is still in the plan files. Fix what stopped the commit, "
+            "then run the same command again."
+            if rerun
+            else "the plan file was written — commit it manually or use --no-commit."
         )
+        _err(f"`git {joined}` failed (exit {result.returncode}); {then}")
         raise typer.Exit(1)
 
 
-def _commit(root: Path, message: str, paths: Sequence[Path]) -> None:
+def _commit(
+    root: Path, message: str, paths: Sequence[Path], *, rerun: bool = False
+) -> None:
     """Stage ``paths`` (under ``root``) and commit them, and only them.
 
     The pathspec keeps anything else the user had already staged out of the
-    plan's commit; it stays staged, as it was.
+    plan's commit; it stays staged, as it was. ``rerun`` is :func:`_git`'s.
     """
     specs = [str(path.relative_to(root)) for path in paths]
-    _git(root, ["add", *specs])
-    _git(root, ["commit", "-m", message, "--", *specs])
+    _git(root, ["add", *specs], rerun=rerun)
+    _git(root, ["commit", "-m", message, "--", *specs], rerun=rerun)
 
 
 def _guard_base_branch(
@@ -1787,6 +1798,26 @@ def _implemented_entry(
     return entries.implemented_entry(_now(), ahead, base)
 
 
+def _warn_open_subplans(plan: Path, label: str) -> None:
+    """Warn when the umbrella ``plan`` still has subplans to do.
+
+    A warning and not a refusal: a step that waits on a person can outlast the
+    code, and ``conclude`` refuses an umbrella that would close over one. One that
+    is ``implemented`` waits on a review, as the umbrella now does.
+    """
+    subs, unreadable = _load_subplans(plan)
+    unfinished = [
+        f"{sub.letter} ({sub.status.value})"
+        for sub in subs
+        if sub.status in subplans_mod.UNFINISHED_STATUSES
+        and sub.status != Status.implemented
+    ]
+    for error in unreadable:
+        _warn(f"warning: {error}")
+    if unfinished:
+        _warn(f"warning: plan {label} has unfinished subplans: {', '.join(unfinished)}")
+
+
 @app.command()
 def implemented(
     ref: str = typer.Argument(
@@ -1812,7 +1843,9 @@ def implemented(
     plan with ``planners activate``.
 
     For a nested subplan the subplan's own file changes and the umbrella's table
-    follows; only a PR recorded in the subplan itself is taken out of draft.
+    follows; only a PR recorded in the subplan itself is taken out of draft. An
+    umbrella whose own subplans are still ``draft``, ``active``, or ``blocked`` is
+    marked all the same, with a warning that names them.
     """
     root = Path.cwd()
     plan, nested, label = _resolve_ref(root / PLANS_DIR, ref)
@@ -1878,6 +1911,8 @@ def implemented(
         for problem in problems:
             _err(f"  - {problem}")
         raise typer.Exit(1)
+    if nested is None:
+        _warn_open_subplans(plan, label)
 
     if resuming:
         staged = [target, plan] if nested is not None else [plan]
@@ -2694,6 +2729,52 @@ def block(
     _commit(root, f"plan [block]: {meta.prefix} - {meta.slug}", [plan, readme])
 
 
+def _note_entry(note: str, *, allow_local_paths: bool) -> str:
+    """The Log entry for ``note``, stamped from the clock, or exit.
+
+    An empty note is refused, and so is one that names a path on this machine,
+    unless the caller was told to allow it.
+    """
+    try:
+        entry = entries.log_entry(_now(), note)
+    except ValueError:
+        _err("the note is empty; nothing to log.")
+        raise typer.Exit(1) from None
+    local = entries.local_paths(note)
+    if local and not allow_local_paths:
+        named = ", ".join(local)
+        _err(
+            f"error: the note names a local path ({named}). A plan is a shared "
+            "record: describe it repo-relatively, or copy a file worth keeping into "
+            "the plan's directory as a sidecar. --allow-local-paths writes it anyway."
+        )
+        raise typer.Exit(1)
+    return entry
+
+
+def _index_repair(root: Path) -> list[Path]:
+    """The index, when a commit of a plan file has to carry it; else nothing.
+
+    For the commands whose own change shows nothing in the index. A tracked index
+    that has gone stale is refreshed here, since the validate hook would refuse a
+    commit that leaves it so.
+    """
+    index = root / INDEX_PATH
+    if not index.is_file():
+        return []
+    if _index_is_stale(root):
+        readme = _refresh_index(root)
+        typer.echo(f"refreshed the stale index {_shown(readme, root)}")
+        return [readme]
+    if not _is_unmodified(root, index):
+        # Already regenerated, and not committed: the working file matches a fresh
+        # render, so the staleness check above passes, while HEAD still has the
+        # stale one.
+        typer.echo(f"included the repaired index {_shown(index, root)}")
+        return [index]
+    return []
+
+
 @app.command(name="log")
 def log_(
     ref: str = typer.Argument(
@@ -2751,22 +2832,9 @@ def log_(
     if summary is not None and (not summary.strip() or "\n" in summary.strip()):
         _err("--summary must be one line of text.")
         raise typer.Exit(1)
-    if note == "-":
-        note = sys.stdin.read()
-    try:
-        entry = entries.log_entry(_now(), note)
-    except ValueError:
-        _err("the note is empty; nothing to log.")
-        raise typer.Exit(1) from None
-    local = entries.local_paths(note)
-    if local and not allow_local_paths:
-        named = ", ".join(local)
-        _err(
-            f"error: the note names a local path ({named}). A plan is a shared "
-            "record: describe it repo-relatively, or copy a file worth keeping into "
-            "the plan's directory as a sidecar. --allow-local-paths writes it anyway."
-        )
-        raise typer.Exit(1)
+    entry = _note_entry(
+        sys.stdin.read() if note == "-" else note, allow_local_paths=allow_local_paths
+    )
 
     slug = nested.stem[2:] if nested is not None else _read_plan(root, plan).slug
     try:
@@ -2779,24 +2847,55 @@ def log_(
 
     if no_commit:
         return
-    paths = [target]
-    index = root / INDEX_PATH
-    if index.is_file():
-        if _index_is_stale(root):
-            readme = _refresh_index(root)
-            paths.append(readme)
-            typer.echo(f"refreshed the stale index {_shown(readme, root)}")
-        elif not _is_unmodified(root, index):
-            # Already regenerated, and not committed: the working file matches
-            # a fresh render, so the staleness check above passes, while HEAD
-            # still has the stale one.
-            paths.append(index)
-            typer.echo(f"included the repaired index {_shown(index, root)}")
     _commit(
         root,
         f"plan [log]: {label} - {summary.strip() if summary else slug}",
-        paths,
+        [target, *_index_repair(root)],
     )
+
+
+@app.command()
+def handoff(
+    ref: str = typer.Argument(..., help="Plan number, e.g. 005."),
+) -> None:
+    """Commit a rewritten ``## Handoff``, and nothing else.
+
+    The Handoff is the one section of a plan that is rewritten in place. This
+    commits the plan file once it has been, on the current branch, as
+    ``plan [handoff]: {NNN} - <slug>``. It refuses when the file differs from
+    ``HEAD`` anywhere outside that section, since the subject would then hide the
+    other change, and when the section did not change.
+    """
+    root = Path.cwd()
+    plan, nested, label = _resolve_ref(root / PLANS_DIR, ref)
+    if nested is not None:
+        number = label[:-1]
+        _err(
+            f"{label} is a nested subplan; the Handoff is the umbrella's: run "
+            f"`planners handoff {number}`."
+        )
+        raise typer.Exit(1)
+    meta = _read_plan(root, plan)
+    shown = _shown(plan, root)
+
+    # `./` reads the path from `root`, as `_frontmatter_at_head` does.
+    before = proc.git_out(root, ["show", f"HEAD:./{shown.as_posix()}"])
+    if before is None:
+        _err(f"{shown} is not committed yet; commit the plan first.")
+        raise typer.Exit(1)
+    current = plan.read_text(encoding="utf-8")
+    changed = _changed_outside("Handoff", current, before)
+    if changed is not None:
+        _err(f"error: {shown}: {changed}.")
+        _err("nothing committed; `handoff` commits a change to the Handoff only.")
+        raise typer.Exit(1)
+    if _split_section(current, "Handoff")[1] == _split_section(before, "Handoff")[1]:
+        _err(f"the Handoff of plan {label} has not changed; nothing to commit.")
+        raise typer.Exit(1)
+
+    paths = [plan, *_index_repair(root)]
+    _commit(root, f"plan [handoff]: {label} - {meta.slug}", paths, rerun=True)
+    typer.echo(f"committed the Handoff of plan {label}")
 
 
 def _work_authored(root: Path, plan: Path, text: str) -> str | None:
@@ -2854,7 +2953,7 @@ def conclude(
     ``--no-pr`` is the close that merges locally: ``pr`` is ``null`` even when a
     PR was opened and then closed unmerged.
 
-    Refuses a nested subplan (``subplans --set <letter>=done`` closes one), a
+    Refuses a nested subplan (``subplans --finish <letter>`` closes one), a
     plan that is not ``active`` or ``implemented``, an umbrella with unfinished
     subplans, and, when committing, a HEAD off the plan's recorded branch.
     """
@@ -2946,9 +3045,286 @@ def _plan_status(
     return f"set {path.name} to {status.value}"
 
 
+def _one_subplan(
+    root: Path, plan: Path, letter: str, option: str
+) -> tuple[Path, str, SubplanMetadata]:
+    """The subplan ``letter`` of the umbrella ``plan``, read, or exit."""
+    if not re.fullmatch(r"[a-z]", letter):
+        _err(f"{option} takes a subplan's letter, got {letter!r}.")
+        raise typer.Exit(1)
+    path = _subplan_by_letter(plan.parent, letter)
+    if path is None:
+        directory = _shown(plan.parent / SUBPLANS_DIRNAME, root)
+        _err(f"no subplan {letter!r} under {directory}.")
+        raise typer.Exit(1)
+    try:
+        text = path.read_text(encoding="utf-8")
+        return path, text, SubplanMetadata.from_text(text, path.name)
+    except (SubplanError, OSError, UnicodeDecodeError) as exc:
+        _err(f"cannot read {_shown(path, root)}: {exc}")
+        raise typer.Exit(1) from None
+
+
+def _refuse_off_branch(
+    root: Path, umbrella: PlanMetadata, sub: SubplanMetadata, label: str
+) -> None:
+    """Exit when HEAD is on neither the umbrella's branch nor the subplan's own.
+
+    The mainline's copy of an umbrella reads as active too, and after a branch
+    merges partway so can its subplans, so the statuses alone would let the change
+    be written away from the work. It is checked ahead of the subplan's status,
+    which that copy may be behind on. An umbrella that records no branch passes.
+    """
+    branches = [branch for branch in (umbrella.branch, sub.branch) if branch]
+    current = base_mod.detect(root).current
+    if not branches or current in branches:
+        return
+    recorded = " or ".join(f"'{branch}'" for branch in branches)
+    where = "detached" if current is None else f"on '{current}'"
+    _err(
+        f"error: nothing changed for subplan {label}: its work is on {recorded}, "
+        f"but HEAD is {where}. Run it in the plan's worktree."
+    )
+    raise typer.Exit(1)
+
+
+def _refuse_loose_siblings(root: Path, plan: Path, own: Path, label: str) -> None:
+    """Exit when a commit of the umbrella would leave out another subplan's status.
+
+    The umbrella's table has a row for every subplan, so committing it with the
+    file of one alone would publish the others' new statuses without the files that
+    are their record. A sibling is not swept into the commit instead, since its
+    change, and its Log entry, belong with its own work. An edit that leaves a
+    sibling's status as ``HEAD`` has it is not in the table, and is ignored.
+    """
+    loose = [
+        path
+        for path in _subplan_files(plan.parent)
+        if path != own
+        and not _is_unmodified(root, path)
+        and _frontmatter_at_head(root, path).get("status")
+        != parse_frontmatter(
+            split_frontmatter(path.read_text(encoding="utf-8", errors="replace"))[0]
+            or ""
+        ).get("status")
+    ]
+    if not loose:
+        return
+    named = _series([path.name for path in loose], "and")
+    has, it, belongs = (
+        ("has", "it", "it belongs")
+        if len(loose) == 1
+        else ("have", "them", "they belong")
+    )
+    specs = shlex.join(str(_shown(path, root)) for path in (*loose, plan))
+    _err(
+        f"error: nothing changed for subplan {label}: {named} {has} a status that is "
+        "not committed, and this commit would carry the table's row without the file."
+    )
+    _err(f"commit {it} first, with the work {belongs} to: git add {specs}")
+    raise typer.Exit(1)
+
+
+def _refuse_start(plan: Path, umbrella: PlanMetadata, sub: SubplanMetadata) -> None:
+    """Exit when the subplan ``sub`` is not one that can start now."""
+    label = f"{umbrella.prefix}{sub.letter}"
+    set_status = f"`planners subplans {umbrella.prefix} --set {sub.letter}="
+    if sub.status == Status.blocked:
+        note = subplans_mod.table_note(plan.read_text(encoding="utf-8"), sub.letter)
+        _err(
+            f"subplan {label} is blocked: "
+            + (note or "the table's Note column does not say on what")
+        )
+        _err(f"when the wait is over, set it back with {set_status}draft`.")
+        raise typer.Exit(1)
+    if sub.status not in (Status.draft, Status.inactive):
+        _err(
+            f"subplan {label} is {sub.status.value}; only a draft or inactive subplan "
+            f"can be started. {set_status}active` returns one to work."
+        )
+        raise typer.Exit(1)
+
+    found = {meta.letter: meta.status for meta in _load_subplans(plan)[0]}
+    waiting = [need for need in sub.needs if found.get(need) != Status.done]
+    if not waiting:
+        return
+    named = ", ".join(
+        f"{need} ({found[need].value if need in found else 'no readable subplan'})"
+        for need in waiting
+    )
+    _err(f"subplan {label} is not started: it needs {named}, which must be done first.")
+    if any(found.get(need) == Status.retired for need in waiting):
+        _err(f"take a retired one out of the needs: line of {sub.filename}.")
+    raise typer.Exit(1)
+
+
+def _start_subplan(root: Path, plan: Path, letter: str) -> None:
+    """The work of ``subplans --start``: mark one subplan active and commit it.
+
+    A subplan already ``active`` with the change uncommitted, by an earlier run
+    whose commit failed or by ``--set``, has that commit made. The umbrella is
+    committed as it stands, so a Handoff rewritten beforehand goes in with it.
+    """
+    path, text, sub = _one_subplan(root, plan, letter, "--start")
+    umbrella = _read_plan(root, plan)
+    label = f"{umbrella.prefix}{letter}"
+    if umbrella.status != Status.active:
+        _err(
+            f"plan {umbrella.prefix} is {umbrella.status.value}; a subplan starts "
+            "under an active umbrella."
+        )
+        raise typer.Exit(1)
+    _refuse_off_branch(root, umbrella, sub, label)
+
+    resuming = _resuming(root, path, sub.status, Status.active, no_commit=False)
+    if sub.status == Status.active and not resuming:
+        typer.echo(f"subplan {label} is already active; nothing to do.")
+        return
+    if not resuming:
+        _refuse_start(plan, umbrella, sub)
+
+    _refuse_loose_siblings(root, plan, path, label)
+
+    if resuming:
+        _sync_subplans(root, plan, {})
+        typer.echo(f"committing the earlier change to {_shown(path, root)}")
+    else:
+        updated = set_frontmatter_key(text, "status", Status.active.value)
+        _sync_subplans(root, plan, {path: updated})
+        typer.echo(f"set {path.name} to active")
+    _commit(
+        root,
+        f"plan [activate]: {label} - {sub.step}",
+        [path, plan, *_index_repair(root)],
+        rerun=True,
+    )
+
+
+def _finish_subplan(
+    root: Path, plan: Path, letter: str, *, commit: bool, allow_local_paths: bool
+) -> None:
+    """The work of ``subplans --finish``: log one subplan's result and mark it done.
+
+    The files are left for the work's last commit unless ``commit`` is set. A subplan
+    that is ``done`` here and not yet at HEAD was changed by an earlier run, or by
+    ``--set``, and is taken as well. Its note is written then too, unless the Log
+    already ends with it, which is what a run whose commit failed leaves behind.
+    """
+    path, text, sub = _one_subplan(root, plan, letter, "--finish")
+    umbrella = _read_plan(root, plan)
+    prefix = umbrella.prefix
+    label = f"{prefix}{letter}"
+    # Checked without `commit` too: the files are left to be committed where they
+    # are written, with the work, and that is on its branch.
+    _refuse_off_branch(root, umbrella, sub, label)
+    pending = _resuming(root, path, sub.status, Status.done, no_commit=False)
+    if sub.status not in (Status.active, Status.implemented) and not pending:
+        _err(
+            f"subplan {label} is {sub.status.value}; only an active or implemented "
+            "subplan can be finished."
+        )
+        raise typer.Exit(1)
+    if commit:
+        _refuse_loose_siblings(root, plan, path, label)
+
+    entry = _note_entry(sys.stdin.read(), allow_local_paths=allow_local_paths)
+    if pending and entries.ends_with_entry(_split_section(text, "Log")[1], entry):
+        _sync_subplans(root, plan, {})
+        typer.echo(
+            f"{_shown(path, root)} is already done and its Log already ends with this "
+            "entry; it is not written again"
+        )
+    else:
+        updated = set_frontmatter_key(text, "status", Status.done.value)
+        _sync_subplans(root, plan, {path: _append_log(updated, entry)})
+        typer.echo(f"logged to {_shown(path, root)} and set it to done")
+
+    if commit:
+        paths = [path, plan, *_index_repair(root)]
+        _commit(root, f"plan [log]: {label} - {sub.step}", paths, rerun=True)
+    else:
+        specs = shlex.join(str(_shown(changed, root)) for changed in (path, plan))
+        typer.echo(f"commit them with the work: git add {specs}")
+
+    metas, _ = _load_subplans(plan)
+    named = subplans_mod.handoff_next(plan.read_text(encoding="utf-8"), prefix, metas)
+    if named == letter:
+        _warn(
+            f"reminder: the Handoff of plan {prefix} still names {label} as the next "
+            "subplan; rewrite it to name the one that follows. `planners handoff "
+            f"{prefix}` commits a rewrite that has no other change beside it."
+        )
+
+
+def _print_open(plan: Path, prefix: str) -> None:
+    """The work of ``subplans --open``: what each subplan's Log leaves open.
+
+    A subplan that cannot be read is reported, and the exit is then non-zero, since
+    what it holds is missing from the list.
+    """
+    metas, unreadable = _load_subplans(plan)
+    if not metas and not unreadable:
+        typer.echo(f"plan {prefix} has no nested subplans")
+    without: list[str] = []
+    for sub in metas:
+        path = plan.parent / SUBPLANS_DIRNAME / sub.filename
+        items = subplans_mod.open_items(path.read_text(encoding="utf-8"))
+        if not items:
+            without.append(f"{prefix}{sub.letter} ({sub.status.value})")
+            continue
+        typer.echo(f"{prefix}{sub.letter}  {sub.status.value}  {sub.filename}")
+        for item in items:
+            typer.echo(textwrap.indent(item, "  "))
+    if without:
+        headings = _series(subplans_mod.OPEN_HEADINGS, "or")
+        typer.echo(f"nothing under {headings}: {', '.join(without)}")
+    if unreadable:
+        for error in unreadable:
+            _err(error)
+        raise typer.Exit(1)
+
+
+def _refuse_mixed_modes(modes: dict[str, bool]) -> None:
+    """Exit when more than one of ``modes`` was asked for in one call."""
+    asked = [name for name, given in modes.items() if given]
+    if len(asked) > 1:
+        _err(f"{_series(asked, 'and')} cannot be combined.")
+        raise typer.Exit(1)
+
+
 @app.command()
 def subplans(
     ref: str = typer.Argument(..., help="The umbrella's plan number, e.g. 005."),
+    start_: str | None = typer.Option(
+        None,
+        "--start",
+        help="<letter>: set one subplan active, regenerate the table, and commit "
+        "both. Refuses a blocked subplan, and one that needs a subplan that is not "
+        "done.",
+    ),
+    finish_: str | None = typer.Option(
+        None,
+        "--finish",
+        help="<letter>: append the Log entry given on stdin, set the subplan done, "
+        "and regenerate the table. The files are left for the work's last commit.",
+    ),
+    open_: bool = typer.Option(
+        False,
+        "--open",
+        help="Print what each subplan's Log holds under Deferred, Gaps, Not verified, "
+        "and Surprises, and name the subplans that hold nothing there. Reads only.",
+    ),
+    commit: bool = typer.Option(
+        False,
+        "--commit",
+        help="With --finish: commit the plan files alone.",
+    ),
+    allow_local_paths: bool = typer.Option(
+        False,
+        "--allow-local-paths",
+        help="With --finish: write the entry even though it names an absolute or "
+        "home-directory path, which normally refuses.",
+    ),
     write: bool = typer.Option(
         False,
         "--write",
@@ -2973,12 +3349,47 @@ def subplans(
 
     The subplan's frontmatter is the status of record; the table is generated from
     it. Exits non-zero when the two disagree, when a subplan cannot be read or
-    breaks a rule, or, with ``--require-closed``, when one is unfinished. Writes no
-    commit: a status change belongs in the commit of the work it describes.
+    breaks a rule, or, with ``--require-closed``, when one is unfinished.
+
+    ``--start`` and ``--finish`` take one subplan through its work and print what
+    they did in place of the list. ``--open`` prints what the subplans' Logs leave
+    open, for the umbrella's Handoff and the report at the end of a run. ``--set``
+    makes every other status change, and writes no commit.
+
+    ``--start`` and ``--finish`` refuse on a branch other than the one the umbrella
+    or the subplan records. ``--start``, and ``--finish`` with ``--commit``, refuse
+    while another subplan has a status that is not committed, since the commit
+    carries the whole table.
     """
+    _refuse_mixed_modes(
+        {
+            "--start": start_ is not None,
+            "--finish": finish_ is not None,
+            "--open": open_,
+            "--set": bool(set_),
+            "--write": write and not set_,
+            "--require-closed": require_closed and not (set_ or write),
+        }
+    )
+    if (commit or allow_local_paths) and finish_ is None:
+        given = "--commit" if commit else "--allow-local-paths"
+        _err(f"{given} applies to --finish only.")
+        raise typer.Exit(1)
+
     root = Path.cwd()
     plan = _resolve_plan(root / PLANS_DIR, ref)
     prefix = plan.parent.name.split("-", 1)[0]
+    if start_ is not None:
+        _start_subplan(root, plan, start_)
+        return
+    if finish_ is not None:
+        _finish_subplan(
+            root, plan, finish_, commit=commit, allow_local_paths=allow_local_paths
+        )
+        return
+    if open_:
+        _print_open(plan, prefix)
+        return
 
     planned: dict[Path, str] = {}
     changes = [
@@ -3030,18 +3441,19 @@ def subplans(
         raise typer.Exit(1)
 
 
-def _split_log(
-    text: str,
+def _split_section(
+    text: str, title: str
 ) -> tuple[tuple[str | None, tuple[str, ...], tuple[str, ...]], str]:
-    """``text`` as ((frontmatter, lines before ``## Log``, lines after it), the Log).
+    """``text`` as ((frontmatter, lines before the section, lines after it), it).
 
-    The lines on either side of the Log keep only the non-blank ones, so a blank
-    line added around a new Log does not read as a change outside it. A plan with
-    no Log has every line before it and none after.
+    The section is the one headed ``## <title>``. The lines on either side of it
+    keep only the non-blank ones, so a blank line added around a new section does
+    not read as a change outside it. A plan with no such section has every line
+    before it and none after.
     """
     fm, body = split_frontmatter(text)
     lines = body.splitlines(keepends=True)
-    start, end = section_span(body, "Log") or (len(lines), len(lines))
+    start, end = section_span(body, title) or (len(lines), len(lines))
 
     def kept(part: list[str]) -> tuple[str, ...]:
         return tuple(line.rstrip("\n") for line in part if line.strip())
@@ -3049,26 +3461,28 @@ def _split_log(
     return (fm, kept(lines[:start]), kept(lines[end:])), "".join(lines[start:end])
 
 
-def _changed_outside_log(current: str, before: str) -> str | None:
-    """Why ``current`` differs from ``before`` outside its Log, or ``None``.
+def _changed_outside(title: str, current: str, before: str) -> str | None:
+    """Why ``current`` differs from ``before`` outside its ``title`` section.
 
-    The parts on either side of the Log are compared in place, so a Log moved
-    among the other sections is a change outside it. The one exception is a plan
-    with no Log at ``HEAD``: its first Log may land anywhere, since ``log`` puts
-    it ahead of a ``## Handoff`` or ``## Retrospective``, which splits the rest of
-    the body in two.
+    ``None`` when it does not. The parts on either side of the section are compared
+    in place, so one moved among the other sections is a change outside it. The one
+    exception is a plan without the section at ``HEAD``: the first one may land
+    anywhere, since a Log goes ahead of a ``## Handoff``, and a Handoff ahead of a
+    ``## Retrospective``, which splits the rest of the body in two.
     """
-    (fm_now, head_now, tail_now), log_now = _split_log(current)
-    (fm_before, head_before, tail_before), log_before = _split_log(before)
-    if log_before and not log_now:
-        return "its Log was removed; a review only adds to a Log"
+    (fm_now, head_now, tail_now), section_now = _split_section(current, title)
+    (fm_before, head_before, tail_before), section_before = _split_section(
+        before, title
+    )
+    if section_before and not section_now:
+        return f"its {title} was removed"
     if fm_now != fm_before:
-        return "changed outside its Log"
-    if log_before:
+        return f"changed outside its {title}"
+    if section_before:
         same = (head_now, tail_now) == (head_before, tail_before)
     else:
         same = head_now + tail_now == head_before
-    return None if same else "changed outside its Log"
+    return None if same else f"changed outside its {title}"
 
 
 def _review_commit(root: Path, *, allow_branch: bool) -> None:
@@ -3103,11 +3517,11 @@ def _review_commit(root: Path, *, allow_branch: bool) -> None:
         before = proc.git_out(root, ["show", f"HEAD:./{rel}"])
         if before is None:
             continue
-        changed = _changed_outside_log(current, before)
+        changed = _changed_outside("Log", current, before)
         if changed is not None:
             problems.append(f"{rel}: {changed}")
             continue
-        if _split_log(current)[1] == _split_log(before)[1]:
+        if _split_section(current, "Log")[1] == _split_section(before, "Log")[1]:
             continue
         try:
             meta = PlanMetadata.from_text(current, dirname=path.parent.name)

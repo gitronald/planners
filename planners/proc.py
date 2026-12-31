@@ -24,7 +24,9 @@ internally and so inherit the same hazard one level down.
 
 from __future__ import annotations
 
+import contextlib
 import os
+import signal
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
@@ -35,6 +37,7 @@ __all__ = [
     "pinned_env",
     "ref_exists",
     "run",
+    "run_bounded",
     "upstream",
     "worktrees",
 ]
@@ -78,6 +81,47 @@ def run(
         text=True,
         env=pinned_env(),
     )
+
+
+def _kill_group(process: subprocess.Popen[str]) -> None:
+    """Kill ``process`` and what it started, then collect it."""
+    if os.name == "posix":
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+    else:
+        process.kill()
+    process.wait()
+
+
+def run_bounded(
+    root: Path, argv: Sequence[str], timeout: float
+) -> subprocess.CompletedProcess[str]:
+    """:func:`run`, unattended: output captured, stdin closed, and a time limit.
+
+    A command that asks a question reads end-of-file and does not wait. Past
+    ``timeout`` seconds it raises :class:`subprocess.TimeoutExpired`. The command
+    gets a process group of its own, killed whole on POSIX, since a launcher such as
+    ``uvx`` runs the real command as a child that would outlive it. Elsewhere only the
+    command itself is killed.
+    """
+    with subprocess.Popen(
+        list(argv),
+        cwd=root,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+        errors="replace",
+        env=pinned_env(),
+        start_new_session=True,
+    ) as process:
+        try:
+            out, err = process.communicate(timeout=timeout)
+        except BaseException:
+            # Ctrl-C too: a group of its own does not get the terminal's signal.
+            _kill_group(process)
+            raise
+    return subprocess.CompletedProcess(list(argv), process.returncode, out, err)
 
 
 def git_out(root: Path, args: Sequence[str]) -> str | None:

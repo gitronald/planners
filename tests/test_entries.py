@@ -164,3 +164,20 @@ def test_recorded_worktree_is_none_without_an_entry() -> None:
 def test_local_paths_leaves_sentence_punctuation_off_a_path() -> None:
     note = "See /home/u/x, then /home/u/x. Also ~/notes; done."
     assert entries.local_paths(note) == ["/home/u/x", "~/notes"]
+
+
+@pytest.mark.parametrize(
+    ("log", "expected"),
+    [
+        ("## Log\n\n- **x** — One.\n- **y** — Two.\n  - a\n\n  - b\n\n", True),
+        ("## Log\n\n- **y** — Two.\n  - a\n\n  - b\n- **z** — Three.\n", False),
+        ("## Log\n\n- **y** — Two.\n  - a\n\n  - c\n", False),
+        ("## Log\n\n- **y** — One. Two.\n  - a\n\n  - b\n", False),
+        ("## Log\n\n- Two.\n  - a\n\n  - b\n", False),
+        ("## Log\n", False),
+        ("", False),
+    ],
+)
+def test_ends_with_entry_compares_all_but_the_stamp(log: str, expected: bool) -> None:
+    entry = entries.log_entry("2026-07-01T09:00:00-07:00", "Two.\n- a\n\n- b")
+    assert entries.ends_with_entry(log, entry) is expected

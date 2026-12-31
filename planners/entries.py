@@ -22,6 +22,7 @@ __all__ = [
     "WORKTREES_DIR",
     "activation_entry",
     "default_worktree",
+    "ends_with_entry",
     "implemented_entry",
     "local_paths",
     "log_entry",
@@ -53,6 +54,10 @@ _LOCAL_PATH_RE = re.compile(
     r"|(?<![\w/])~/[^\s`'\"()<>\[\]]+"
     r"|(?<![\w])[A-Za-z]:[\\/][^\s`'\"()<>\[\]]*"
 )
+
+
+# What :func:`_stamp` puts ahead of an entry's sentence.
+_STAMP_RE = re.compile(r"^- \*\*[^*]+\*\* — ")
 
 
 def _stamp(when: str, sentence: str) -> str:
@@ -163,6 +168,20 @@ def log_entry(when: str, note: str) -> str:
     return "\n".join(
         [_stamp(when, first.strip()), *(f"  {line}" if line else "" for line in rest)]
     )
+
+
+def ends_with_entry(log: str, entry: str) -> bool:
+    """True when the last entry of the Log text ``log`` is ``entry``, stamps aside.
+
+    An entry written again gets a new stamp, so only what follows it is compared.
+    """
+    wanted = entry.splitlines()
+    found = log.rstrip().splitlines()[-len(wanted) :]
+    stamps = [_STAMP_RE.match(lines[0]) for lines in (wanted, found) if lines]
+    if len(stamps) < 2 or not all(stamps):
+        return False
+    wanted[0], found[0] = (_STAMP_RE.sub("", lines[0]) for lines in (wanted, found))
+    return wanted == found
 
 
 def local_paths(note: str) -> list[str]:

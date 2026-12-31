@@ -66,8 +66,12 @@ It exits non-zero and lists every subplan that is `draft`, `active`,
 with the subplan frontmatter. Refuse to close while it fails. Resolve each listed
 subplan by finishing it or moving it:
 
-- **Finished** — its checks ran and passed, its Log entry is written, and
-  `{cli} subplans {NNN} --set <letter>=done` records it.
+- **Finished** — its checks ran and passed, and
+  `{cli} subplans {NNN} --finish <letter> --commit` records it, with its Log
+  entry on stdin, and commits it, since the work is already committed. It takes
+  an `active` or `implemented` subplan. For a `draft` or `blocked` one whose work
+  is in fact done, run `{cli} subplans {NNN} --set <letter>=active` first; the
+  one commit then carries both changes.
 - **Moved** — a step that waits on people (a decision, a manual check, someone
   else's input) often outlasts the code and is carried to a follow-up plan. Its
   subplan closes as `retired` with `moved_to`:
@@ -150,6 +154,9 @@ Never write the entry's timestamp by hand, and never back-fill entries from
 commit times.
 
 ### 4. Handoff and retrospective
+
+For an umbrella with nested subplans, run `{cli} subplans {NNN} --open` first: it
+prints, by letter, what each subplan's Log leaves open.
 
 If the plan has a `## Handoff` section, bring it current, rewriting it in place:
 every open question is answered (with the answer and its date beside it) or

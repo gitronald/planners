@@ -133,8 +133,8 @@ checkout. A brief is not always obeyed.
 **2. Work, on an umbrella.** `{cli} subplans {NNN}` prints the execution order.
 Give each subplan its own worker, one at a time in that order, and run
 `{cli} subplans {NNN}` after each. A subplan's brief follows *Implementing one
-nested subplan* in `implement` and stops after the subplan's Log entry and
-`{cli} subplans {NNN} --set <letter>=done`. The first one also opens the draft
+nested subplan* in `implement` and stops after `{cli} subplans {NNN} --finish
+<letter>`, the commit that carries it, and the push. The first one also opens the draft
 PR (`implement` step 4). The last one also covers the merge of the base, the
 final checks, and step 5. A `blocked` subplan does not stop the run: a subplan
 that needs it waits with it, and the rest go on.
@@ -164,10 +164,10 @@ and which close follows. Wait for approval. Finishing a subplan returns the run
 to stage 2 for it.
 
 **5. Close.** Write the final Log entry, the Handoff, and the Retrospective
-from the workers' reports, then follow `close` through `{cli} conclude`, the
-merge, and `{cli} finish {NNN}`, on its no-PR path when that is the close. This
-session runs all of it. Confirm the base's copy of the plan reads `done`, and
-report what shipped.
+from the workers' reports, and on an umbrella from `{cli} subplans {NNN} --open`,
+then follow `close` through `{cli} conclude`, the merge, and `{cli} finish
+{NNN}`, on its no-PR path when that is the close. This session runs all of it.
+Confirm the base's copy of the plan reads `done`, and report what shipped.
 
 ## PR or no PR
 

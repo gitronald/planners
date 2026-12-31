@@ -21,26 +21,35 @@ Everything here is a pure transform. The CLI does the reading and writing.
 from __future__ import annotations
 
 import re
+import textwrap
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from planners.body import fenced_lines, insert_after_first_subsection
+from planners.body import (
+    fenced_lines,
+    insert_after_first_subsection,
+    section_span,
+)
 from planners.metadata import Status, extract_title
 from planners.utils import parse_frontmatter, split_frontmatter
 
 __all__ = [
     "SUBPLANS_DIRNAME",
+    "OPEN_HEADINGS",
     "TABLE_END",
     "TABLE_START",
     "UNFINISHED_STATUSES",
     "SubplanError",
     "SubplanMetadata",
     "check_set",
+    "handoff_next",
     "is_subplan_filename",
+    "open_items",
     "phases",
     "render_order",
     "render_subplan",
     "table_disagreements",
+    "table_note",
     "write_table",
 ]
 
@@ -70,6 +79,21 @@ _AFTER_SPEC = ("Log", "Handoff", "Retrospective")
 _PLAN_REF_RE = re.compile(r"^\d+[a-z]?$")
 _LINK_RE = re.compile(r"^\[([^\]]*)\]\([^)]*\)$")
 _CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
+# The headings a subplan's Log entry files unfinished business under, of those the
+# `add` skill suggests: as a list item (`- Not verified: ...`), a heading of its own, or
+# an entry's sentence (`- **<stamp>** — Not verified: ...`). The last needs the colon,
+# since a sentence can start with one of the words and mean something else.
+OPEN_HEADINGS = ("Deferred", "Gaps", "Not verified", "Surprises")
+_OPEN = f"(?:{'|'.join(OPEN_HEADINGS)})"
+_OPEN_RE = re.compile(
+    rf"^\s*(?:[-*+]|#{{3,6}}|[-*+] \*\*[^*]+\*\* —(?=\s+[*_]*{_OPEN}[*_]*:))"
+    rf"\s+[*_]*{_OPEN}\b(.*)$",
+    re.IGNORECASE,
+)
+_NOTHING_RE = re.compile(r"^[\W_]*(?:none|nothing|n/a)?[\W_]*$", re.IGNORECASE)
+_LOG_HEADING_RE = re.compile(r"^\s*(#{1,6})\s")
+# A list item's marker, with the indent ahead of it.
+_ITEM_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 
 
 class SubplanError(ValueError):
@@ -406,6 +430,138 @@ def table_disagreements(text: str, subplans: list[SubplanMetadata]) -> list[str]
     for letter in sorted(set(table.rows) - set(by_letter)):
         problems.append(f"{letter}: the table has a row with no subplan file")
     return problems
+
+
+def table_note(text: str, letter: str) -> str:
+    """What the umbrella's table says in the Note column of ``letter``'s row.
+
+    Empty when the table, its Note column, or the row is missing.
+    """
+    table = _find_table(text)
+    if table is None or table.header is None or letter not in table.rows:
+        return ""
+    names = [cell.lower() for cell in _cells(table.lines[table.header])]
+    cells = _cells(table.lines[table.rows[letter]])
+    if "note" not in names or names.index("note") >= len(cells):
+        return ""
+    return cells[names.index("note")].replace("\\|", "|")
+
+
+def handoff_next(text: str, prefix: str, subplans: Sequence[SubplanMetadata]) -> str:
+    """The letter of the subplan that the umbrella's Handoff names as next, or ``""``.
+
+    The rule asks for a line such as ``**Next:** `012d`, because ...``. What is
+    read is a little wider: in the first sentence of the Handoff that has both the
+    word "next" and a subplan, the first subplan after that word, or failing that
+    the last one before it. A subplan is named by its reference (``012d``), its
+    letter in backticks or as a link's text, the words ``subplan d``, or its file's
+    name. This serves a reminder, so a wording it misses, such as a "Next" heading
+    over a list, costs nothing but the reminder.
+
+    ``prefix`` is the umbrella's, ``012``, or ``012a`` for a lettered plan.
+    """
+    span = section_span(text, "Handoff")
+    if span is None:
+        return ""
+    # Without its leading zeros, which a reference may leave out; 000 keeps one.
+    short = re.sub(r"^0+(?=\d)", "", prefix)
+    names = "|".join(re.escape(f"{sub.letter}-{sub.step}") for sub in subplans)
+    named = re.compile(
+        rf"\b0*{short}([a-z])\b"
+        r"|`([a-z])`"
+        r"|\[`?([a-z])`?\]\("
+        r"|\b(?i:subplan) ([a-z])\b" + (rf"|\b({names})\b" if names else ""),
+    )
+    letters = {sub.letter for sub in subplans}
+
+    lines = text.splitlines()[span[0] + 1 : span[1]]
+    blocks: list[list[str]] = [[]]
+    for line, fenced in zip(lines, fenced_lines(lines), strict=True):
+        if fenced or not line.strip():
+            blocks.append([])
+            continue
+        if _ITEM_RE.match(line):
+            blocks.append([])
+        blocks[-1].append(line.strip())
+
+    # Split where a sentence ends, so "the next release. `012a` is done" names none.
+    sentences = [
+        sentence
+        for block in blocks
+        for sentence in re.split(r"(?<=[.!?])\s+", " ".join(block))
+    ]
+    for sentence in sentences:
+        word = re.search(r"\bnext\b", sentence, re.IGNORECASE)
+        if word is None:
+            continue
+        found = [
+            (match.start(), next(group for group in match.groups() if group)[0])
+            for match in named.finditer(sentence)
+        ]
+        found = [(at, letter) for at, letter in found if letter in letters]
+        after = [letter for at, letter in found if at > word.start()]
+        if after:
+            return after[0]
+        if found:
+            return found[-1][1]
+    return ""
+
+
+def _item_end(lines: list[str], fenced: list[bool], start: int) -> int:
+    """The index after the last line of the list item or section at ``start``.
+
+    A heading's section runs to the next heading of its level or above, or to a line
+    indented less than the heading, where the note that holds it ends. A list item
+    holds the lines indented further than its marker, the blank lines among them,
+    and a line of its own paragraph that was wrapped without an indent.
+    """
+    heading = _LOG_HEADING_RE.match(lines[start])
+    indent = len(lines[start]) - len(lines[start].lstrip())
+    end = start + 1
+    for i in range(start + 1, len(lines)):
+        line = lines[i]
+        if not line.strip():
+            continue
+        above = None if fenced[i] else _LOG_HEADING_RE.match(line)
+        depth = len(line) - len(line.lstrip())
+        if heading is not None:
+            if depth < indent:
+                break
+            if above and len(above.group(1)) <= len(heading.group(1)):
+                break
+        else:
+            starts = above or _ITEM_RE.match(line)
+            wrapped = end == i and not fenced[i] and not starts
+            if not (depth > indent or wrapped):
+                break
+        end = i + 1
+    return end
+
+
+def open_items(text: str) -> list[str]:
+    """What a subplan's Log records under :data:`OPEN_HEADINGS`, in its order.
+
+    Each is the lines as written, without the indent they share. One that says only
+    "none" is left out.
+    """
+    span = section_span(text, "Log")
+    if span is None:
+        return []
+    lines = text.splitlines()[span[0] + 1 : span[1]]
+    fenced = fenced_lines(lines)
+    found: list[str] = []
+    i = 0
+    while i < len(lines):
+        match = None if fenced[i] else _OPEN_RE.match(lines[i])
+        if match is None:
+            i += 1
+            continue
+        end = _item_end(lines, fenced, i)
+        rest = "".join([match.group(1), *lines[i + 1 : end]])
+        if not _NOTHING_RE.match(rest):
+            found.append(textwrap.dedent("\n".join(lines[i:end])))
+        i = end
+    return found
 
 
 def _new_row(sub: SubplanMetadata, header: list[str], status_col: int) -> str:
