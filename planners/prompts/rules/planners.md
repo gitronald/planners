@@ -362,8 +362,8 @@ Drive the lifecycle through the `/planners` skill:
 
 - `/planners add` — scaffold a new plan
 - `/planners implement` — run `{cli} start <NNN>` on the mainline (activate, branch from
-  that commit, worktree, setup, draft PR; a re-run resumes, and each push stays the
-  session's own command), then start coding
+  that commit, worktree, setup with the symlinks a `.symlinks.toml` records, draft PR; a
+  re-run resumes, and each push stays the session's own command), then start coding
 - `/planners update` — activate, log, close, or retire a plan
 - `/planners close` — close end-to-end: log, retrospective, merge the PR, then `{cli} finish
   <NNN>` to clean up the worktree, branches, index, and hooks.

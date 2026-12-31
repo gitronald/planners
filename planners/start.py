@@ -37,7 +37,7 @@ from pathlib import Path
 
 from planners import ahead as ahead_mod
 from planners import base as base_mod
-from planners import entries, proc
+from planners import entries, links, proc
 from planners.finish import Stop, is_ancestor, must
 from planners.remote import RemoteKind
 
@@ -382,11 +382,11 @@ def _copy_claude(source: Path, worktree: Path, marker: Path) -> None:
 
 def set_up_worktree(worktree: Path, main: Path) -> Step:
     """Give a fresh worktree what its tracked files do not: the repo's own hook, or
-    an environment sync and the untracked ``.claude/``.
+    an environment sync, the untracked ``.claude/``, and the symlinks it records.
 
     What else the repo needs is per-repo knowledge, so it is reported rather than
     guessed: a dependency on a relative path (it resolves from the main checkout),
-    a top-level symlink the worktree lacks, an environment no ``uv.lock`` describes.
+    a top-level symlink no record names, an environment no ``uv.lock`` describes.
     """
     if worktree.resolve() == main.resolve():
         return Step(SKIPPED, "the main checkout is set up already")
@@ -411,10 +411,6 @@ def set_up_worktree(worktree: Path, main: Path) -> Step:
         "checkout and not from a worktree"
         for name in _relative_path_sources(worktree)
     ]
-    notes += [
-        f"{name} is a symlink in the main checkout and not in the worktree"
-        for name in _missing_links(worktree, main)
-    ]
     claude = main / ".claude"
     if claude.is_dir() and not (worktree / ".claude").exists():
         _copy_claude(claude, worktree, marker)
@@ -427,6 +423,16 @@ def set_up_worktree(worktree: Path, main: Path) -> Step:
             "no uv.lock and no .planners/hooks/post-worktree: set the environment "
             "up as the repo's instructions describe"
         )
+    recorded = links.make_links(worktree, _shown(worktree, main))
+    if recorded.made:
+        ran.append(recorded.made)
+    notes += recorded.notes
+    # Read last, so a symlink just made is not reported as missing.
+    notes += [
+        f"{name} is a symlink in the main checkout and not in the worktree"
+        for name in _missing_links(worktree, main)
+        if name not in recorded.paths
+    ]
     marker.touch()
     if not ran:
         return Step(SKIPPED, "nothing this step knows how to set up", tuple(notes))
