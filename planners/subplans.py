@@ -447,12 +447,12 @@ def handoff_next(text: str, prefix: str, subplans: Sequence[SubplanMetadata]) ->
     """The letter of the subplan that the umbrella's Handoff names as next, or ``""``.
 
     The rule asks for a line such as ``**Next:** `012d`, because ...``. What is
-    read is a little wider: in the first list item or paragraph of the Handoff that
-    has both the word "next" and a subplan, the first subplan after that word, or
-    failing that the last one before it. A subplan is named by its reference
-    (``012d``), its letter in backticks or as a link's text, the words ``subplan
-    d``, or its file's name. This serves a reminder, so a wording it misses costs
-    nothing but the reminder.
+    read is a little wider: in the first sentence of the Handoff that has both the
+    word "next" and a subplan, the first subplan after that word, or failing that
+    the last one before it. A subplan is named by its reference (``012d``), its
+    letter in backticks or as a link's text, the words ``subplan d``, or its file's
+    name. This serves a reminder, so a wording it misses, such as a "Next" heading
+    over a list, costs nothing but the reminder.
 
     ``prefix`` is the umbrella's, ``012``, or ``012a`` for a lettered plan.
     """
@@ -480,14 +480,19 @@ def handoff_next(text: str, prefix: str, subplans: Sequence[SubplanMetadata]) ->
             blocks.append([])
         blocks[-1].append(line.strip())
 
-    for block in blocks:
-        joined = " ".join(block)
-        word = re.search(r"\bnext\b", joined, re.IGNORECASE)
+    # Split where a sentence ends, so "the next release. `012a` is done" names none.
+    sentences = [
+        sentence
+        for block in blocks
+        for sentence in re.split(r"(?<=[.!?])\s+", " ".join(block))
+    ]
+    for sentence in sentences:
+        word = re.search(r"\bnext\b", sentence, re.IGNORECASE)
         if word is None:
             continue
         found = [
             (match.start(), next(group for group in match.groups() if group)[0])
-            for match in named.finditer(joined)
+            for match in named.finditer(sentence)
         ]
         found = [(at, letter) for at, letter in found if letter in letters]
         after = [letter for at, letter in found if at > word.start()]

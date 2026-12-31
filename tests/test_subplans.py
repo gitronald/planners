@@ -442,6 +442,10 @@ def test_table_note_reads_the_note_column(text: str, letter: str, note: str) -> 
         ("With 012b done, the next is\nc-step-c, which is short.", "c"),
         # The first list item that has both settles it.
         ("- The next session reads the Log.\n- Next: 012b\n- Then next: 012c", "b"),
+        # The word and the subplan are in different sentences.
+        ("Stopped before the next release. `b` is done; go on with `c`.", ""),
+        ("`b` is done. Next: `c`.", "c"),
+        ("The next release waits. After it, `c` is next.", "c"),
         # Not a subplan of this umbrella, or not named as next.
         ("Next: 012z", ""),
         ("Next: 013b", ""),
