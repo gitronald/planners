@@ -2,8 +2,8 @@
 
 | # | Plan | Status | Concluded | PR |
 |---|---|---|---|---|
-| 034 | [Make a repo's recorded symlinks in a new worktree](plans/034-worktree-recorded-symlinks/plan.md) · [branch](https://github.com/gitronald/planners/blob/feature/034-worktree-recorded-symlinks/.planners/plans/034-worktree-recorded-symlinks/plan.md) | implemented | — | [#96](https://github.com/gitronald/planners/pull/96) |
 | 033 | [Drive several plans through one pipeline](plans/033-multiple-plan-pipeline/plan.md) | draft | — | — |
+| 034 | [Make a repo's recorded symlinks in a new worktree](plans/034-worktree-recorded-symlinks/plan.md) | done | 2026-12-30 18:13 PT | [#96](https://github.com/gitronald/planners/pull/96) |
 | 032 | [Cut the cost of running an umbrella's subplans in order](plans/032-umbrella-run-cost/plan.md) | done | 2026-12-30 17:31 PT | [#95](https://github.com/gitronald/planners/pull/95) |
 | 031 | [Adopt the pkgskills build with named installs](plans/031-pkgskills-named-install/plan.md) | done | 2026-12-30 13:14 PT | [#92](https://github.com/gitronald/planners/pull/92) |
 | 035 | [Add a list command that prints a repo's plans in the terminal](plans/035-list-command/plan.md) | done | 2026-12-29 13:54 PT | [#90](https://github.com/gitronald/planners/pull/90) |

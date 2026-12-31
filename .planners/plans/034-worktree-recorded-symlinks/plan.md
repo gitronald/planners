@@ -1,10 +1,10 @@
 ---
 id: 34
 slug: worktree-recorded-symlinks
-status: implemented
+status: done
 branch: feature/034-worktree-recorded-symlinks
 created: 2026-12-08T10:55:18-08:00
-concluded:
+concluded: 2026-12-30T18:13:03-08:00
 pr: https://github.com/gitronald/planners/pull/96
 ---
 
@@ -160,8 +160,25 @@ them ends in a note.
 
 ## Handoff
 
-- **State:** built and pushed; the PR awaits review
-- **At the close:** `.claude/CLAUDE.md` is untracked in this repo, so its package
-  tree gets the `links.py` line by hand in the main checkout
+- **State:** built, reviewed, and ready to merge; no question is open
+- **Done at the close:** the untracked `.claude/CLAUDE.md` in the main checkout has
+  the `links.py` line in its package tree
 - **After a release:** `planners install`, since the rule and the `implement` skill
   changed
+- **Not verified:** a run against a stalled mount. The limit was tested with a command
+  that sleeps
+
+## Retrospective
+
+- The three decisions held: one file name, one command, and a few JSON fields were
+  enough, and nothing about finding a drive had to move into planners
+- Killing the command at the limit took more than the plan said. `uvx` runs the tool as
+  a child, so the command needed a process group of its own
+- The review's findings were mostly notes that said something untrue: symlinks made
+  that were not, or nothing done when something was. Reading the worktree for what is
+  there was more reliable than inferring it from the exit code
+- The stand-in for `uvx` printed tidy errors, so the tests missed that the real tool
+  ends an error with a box border. Running the real tool's failures early would have
+  shown it
+- `Path.is_symlink` raises for an unreadable folder before Python 3.14 and does not on
+  3.14, so a local run on 3.14 alone cannot catch it
