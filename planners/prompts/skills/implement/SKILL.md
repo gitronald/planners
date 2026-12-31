@@ -261,7 +261,8 @@ to create.
    run `{cli} subplans 012 --set d=active` first: `--start` then commits that
    change. Never edit the table's Status column by hand.
 
-   It also refuses while another subplan has a status that is not committed, as
+   It refuses on any branch but the one the umbrella or the subplan records, as
+   `--finish` does. It also refuses while another subplan has a status that is not committed, as
    after a `--finish` whose files still wait for their commit, and prints the
    `git add` line for it. The commit carries the umbrella's whole table, which
    would otherwise say something that no committed file does.

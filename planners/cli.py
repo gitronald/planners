@@ -3055,6 +3055,29 @@ def _one_subplan(
         raise typer.Exit(1) from None
 
 
+def _refuse_off_branch(
+    root: Path, umbrella: PlanMetadata, sub: SubplanMetadata, label: str
+) -> None:
+    """Exit when HEAD is on neither the umbrella's branch nor the subplan's own.
+
+    The mainline's copy of an umbrella reads as active too, and after a branch
+    merges partway so can its subplans, so the statuses alone would let the change
+    be written away from the work. It is checked ahead of the subplan's status,
+    which that copy may be behind on. An umbrella that records no branch passes.
+    """
+    branches = [branch for branch in (umbrella.branch, sub.branch) if branch]
+    current = base_mod.detect(root).current
+    if not branches or current in branches:
+        return
+    recorded = " or ".join(f"'{branch}'" for branch in branches)
+    where = "detached" if current is None else f"on '{current}'"
+    _err(
+        f"error: nothing changed for subplan {label}: its work is on {recorded}, "
+        f"but HEAD is {where}. Run it in the plan's worktree."
+    )
+    raise typer.Exit(1)
+
+
 def _refuse_loose_siblings(root: Path, plan: Path, own: Path, label: str) -> None:
     """Exit when a commit of the umbrella would leave out another subplan's status.
 
@@ -3141,6 +3164,7 @@ def _start_subplan(root: Path, plan: Path, letter: str) -> None:
             "under an active umbrella."
         )
         raise typer.Exit(1)
+    _refuse_off_branch(root, umbrella, sub, label)
 
     resuming = _resuming(root, path, sub.status, Status.active, no_commit=False)
     if sub.status == Status.active and not resuming:
@@ -3149,18 +3173,6 @@ def _start_subplan(root: Path, plan: Path, letter: str) -> None:
     if not resuming:
         _refuse_start(plan, umbrella, sub)
 
-    # The umbrella reads as active on the mainline too, where the main checkout is,
-    # so the status alone would let the change be committed away from the work.
-    current = base_mod.detect(root).current
-    branches = [branch for branch in (umbrella.branch, sub.branch) if branch]
-    if branches and current not in branches:
-        recorded = " or ".join(f"'{branch}'" for branch in branches)
-        where = "detached" if current is None else f"on '{current}'"
-        _err(
-            f"error: subplan {label} is not started: its work is on {recorded}, "
-            f"but HEAD is {where}. Run it in the plan's worktree."
-        )
-        raise typer.Exit(1)
     _refuse_loose_siblings(root, plan, path, label)
 
     if resuming:
@@ -3197,8 +3209,12 @@ def _finish_subplan(
     the entry is still owed, and is written now.
     """
     path, text, sub = _one_subplan(root, plan, letter, "--finish")
-    prefix = plan.parent.name.split("-", 1)[0]
+    umbrella = _read_plan(root, plan)
+    prefix = umbrella.prefix
     label = f"{prefix}{letter}"
+    # Checked without `commit` too: the files are left to be committed where they
+    # are written, with the work, and that is on its branch.
+    _refuse_off_branch(root, umbrella, sub, label)
     pending = _resuming(root, path, sub.status, Status.done, no_commit=False)
     logged = pending and _log_changed(root, path, text)
     resuming = logged and commit

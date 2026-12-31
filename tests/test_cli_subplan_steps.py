@@ -206,20 +206,6 @@ def test_start_refuses_off_the_branch_of_the_work(
     assert _snapshot(plan_dir) == before
 
 
-def test_start_runs_on_the_branch_the_subplan_records(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    plan_dir = _repo(tmp_path, {"b-build": "draft"})
-    sub = plan_dir / "subplans" / "b-build.md"
-    sub.write_text(sub.read_text().replace("branch:", "branch: feature/012b-build"))
-    commit_all(tmp_path, "record the branch")
-    git(tmp_path, "checkout", "-qb", "feature/012b-build")
-    monkeypatch.chdir(tmp_path)
-    result = runner.invoke(app, ["subplans", "012", "--start", "b"])
-    assert result.exit_code == 0, result.output
-    assert _subject(tmp_path) == "plan [activate]: 012b - build"
-
-
 def test_start_again_finishes_a_failed_commit_and_then_does_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -553,3 +539,70 @@ def test_two_subplans_can_finish_before_one_commit(
         args = ["subplans", "012", "--finish", letter]
         result = runner.invoke(app, args, input="Done.\n")
         assert result.exit_code == 0, result.output
+
+
+# --- the branch of the work
+
+
+@pytest.mark.parametrize("commit", [[], ["--commit"]], ids=["", "commit"])
+def test_finish_refuses_off_the_branch_of_the_work(
+    commit: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # After a branch merges partway, the mainline's copy has the subplan active
+    # too. Written there, the entry would be stranded away from the work.
+    plan_dir = _repo(tmp_path, {"b-build": "active"})
+    git(tmp_path, "checkout", "-q", "main")
+    before = _snapshot(plan_dir)
+    monkeypatch.chdir(tmp_path)
+    args = ["subplans", "012", "--finish", "b", *commit]
+    result = runner.invoke(app, args, input="Built it.\n")
+    assert result.exit_code == 1
+    assert f"its work is on '{_BRANCH}', but HEAD is on 'main'" in result.output
+    assert _snapshot(plan_dir) == before
+    assert _subject(tmp_path) == "initial commit"
+
+
+@pytest.mark.parametrize("option", ["--start", "--finish"])
+def test_the_branch_is_named_ahead_of_a_status_read_off_it(
+    option: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The mainline's copy is behind, so its status is not the reason to give.
+    _repo(tmp_path, {"b-build": "blocked"})
+    git(tmp_path, "checkout", "-q", "main")
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["subplans", "012", option, "b"], input="x\n")
+    assert result.exit_code == 1
+    assert "but HEAD is on 'main'" in result.output
+    assert "blocked" not in result.output
+
+
+def test_start_checks_the_branch_for_a_status_that_set_wrote(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _repo(tmp_path, {"b-build": "draft"})
+    git(tmp_path, "checkout", "-q", "main")
+    monkeypatch.chdir(tmp_path)
+    assert runner.invoke(app, ["subplans", "012", "--set", "b=active"]).exit_code == 0
+    result = runner.invoke(app, ["subplans", "012", "--start", "b"])
+    assert result.exit_code == 1
+    assert "but HEAD is on 'main'" in result.output
+    assert _subject(tmp_path) == "initial commit"
+
+
+@pytest.mark.parametrize("branch", [_BRANCH, "feature/012b-build"])
+def test_a_subplan_with_a_branch_of_its_own_runs_on_either(
+    branch: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_dir = _repo(tmp_path, {"b-build": "draft"})
+    sub = plan_dir / "subplans" / "b-build.md"
+    sub.write_text(sub.read_text().replace("branch:", "branch: feature/012b-build"))
+    commit_all(tmp_path, "record the branch")
+    if branch != _BRANCH:
+        git(tmp_path, "checkout", "-qb", branch)
+    monkeypatch.chdir(tmp_path)
+    started = runner.invoke(app, ["subplans", "012", "--start", "b"])
+    assert started.exit_code == 0, started.output
+    assert _subject(tmp_path) == "plan [activate]: 012b - build"
+    args = ["subplans", "012", "--finish", "b", "--commit"]
+    finished = runner.invoke(app, args, input="Built it.\n")
+    assert finished.exit_code == 0, finished.output
