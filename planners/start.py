@@ -386,7 +386,7 @@ def set_up_worktree(worktree: Path, main: Path) -> Step:
 
     What else the repo needs is per-repo knowledge, so it is reported rather than
     guessed: a dependency on a relative path (it resolves from the main checkout),
-    a top-level symlink no record names, an environment no ``uv.lock`` describes.
+    a top-level symlink it still lacks, an environment no ``uv.lock`` describes.
     """
     if worktree.resolve() == main.resolve():
         return Step(SKIPPED, "the main checkout is set up already")
@@ -435,7 +435,10 @@ def set_up_worktree(worktree: Path, main: Path) -> Step:
     ]
     marker.touch()
     if not ran:
-        return Step(SKIPPED, "nothing this step knows how to set up", tuple(notes))
+        why = "nothing this step knows how to set up"
+        if recorded.notes:
+            why = "the recorded symlinks were not made, or not checked"
+        return Step(SKIPPED, why, tuple(notes))
     return Step(RAN, ", ".join(ran), tuple(notes))
 
 

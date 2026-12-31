@@ -700,8 +700,36 @@ def test_setup_does_not_call_a_made_symlink_missing(scene: Scene) -> None:
         "note: the recorded symlink data is there and failed its check (mount-down): "
         "the mount does not answer"
     ) in result.output
-    assert "made some" not in result.output
+    assert "ran setup: made the recorded symlinks" in result.output
     assert "was not made" not in result.output
+
+
+@pytest.mark.parametrize(
+    "rows", [(), (_row("data", "missing", "not here", required=False),)]
+)
+def test_setup_claims_no_symlink_that_was_not_made(
+    scene: Scene, rows: tuple[dict[str, object], ...]
+) -> None:
+    """The command exits 0 for an empty record and for an optional one not found."""
+    Recorded(scene, "data").answers(0, *rows)
+    result = scene.start()
+    assert "made the recorded" not in result.output
+    assert "note: data is a symlink in the main checkout" in result.output
+
+
+def test_setup_takes_success_without_a_report_as_made(scene: Scene) -> None:
+    Recorded(scene, "data").uvx("exit 0\n")
+    assert "ran setup: made the recorded symlinks" in scene.start().output
+
+
+def test_setup_goes_on_when_a_symlinks_place_cannot_be_read(scene: Scene) -> None:
+    """A name too long to look up stands in for a folder that cannot be read."""
+    name = "x" * 300
+    Recorded(scene, "data").answers(1, _row(name, "missing", "cannot read it"))
+    result = scene.start()
+    assert f"the recorded symlink {name} was not made (missing)" in result.output
+    assert "skipped setup: the recorded symlinks were not made, or" in result.output
+    assert "stopped: push main and" in result.output
 
 
 def test_setup_leaves_out_an_optional_symlink(scene: Scene) -> None:
@@ -728,6 +756,10 @@ def test_setup_leaves_out_an_optional_symlink(scene: Scene) -> None:
         ),
         ("""echo '{"symlinks": [], "problems": 1}'\nexit 1\n""", '"problems": 1'),
         ("""echo '{"symlinks": [], "problems": [1]}'\nexit 1\n""", '"problems": [1]'),
+        (
+            "printf '╭─ Error ─╮\\n│ No such command. │\\n╰───────╯\\n' >&2\nexit 2\n",
+            "or not checked: No such command.; run",
+        ),
         ("exit 4\n", "it printed nothing"),
         (
             """echo '{"symlinks": [], "problems": []}'\nexit 1\n""",

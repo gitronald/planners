@@ -19,6 +19,7 @@ that is not the expected JSON included.
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import subprocess
 from dataclasses import dataclass
@@ -38,6 +39,9 @@ TIMEOUT = 60.0
 
 # How much of an unreadable answer a note quotes.
 _QUOTE_LIMIT = 300
+
+# What the tool draws around an error, whose last line is a border and no text.
+_BOX = "─│╭╮╰╯"
 
 
 @dataclass(frozen=True)
@@ -106,15 +110,30 @@ def _read_report(text: str) -> tuple[list[str], list[_Row]]:
 def _last_line(*texts: str) -> str:
     """The last line of the first text that has one, cut to a note's length."""
     for text in texts:
-        if lines := [line.strip() for line in text.splitlines() if line.strip()]:
+        lines = [line.strip().strip(_BOX).strip() for line in text.splitlines()]
+        if lines := [line for line in lines if line]:
             return lines[-1][:_QUOTE_LIMIT]
     return "it printed nothing"
+
+
+def _is_there(worktree: Path, row: _Row) -> bool:
+    # Not `Path.is_symlink`, which raises before Python 3.14 when a folder on the way
+    # cannot be read.
+    return os.path.islink(worktree / row.path)
+
+
+def _made(worktree: Path, rows: list[_Row]) -> str:
+    """What was made, from the worktree: a symlink that failed its check counts."""
+    there = [_is_there(worktree, row) for row in rows]
+    if not any(there):
+        return ""
+    return f"made {'the' if all(there) else 'some of the'} recorded symlinks"
 
 
 def _row_note(worktree: Path, row: _Row) -> str:
     # The command also fails for a symlink it made whose folder it cannot read, and
     # calling that one missing would send someone to make it again.
-    there = (worktree / row.path).is_symlink()
+    there = _is_there(worktree, row)
     found = "is there and failed its check" if there else "was not made"
     # A symlink that reads can still fail, for being tracked in git.
     state = "" if row.state == "ok" else f" ({row.state})"
@@ -147,20 +166,23 @@ def make_links(worktree: Path, shown: str) -> Links:
         )
     except OSError as exc:
         return unknown(f"cannot run {COMMAND[0]}: {exc}")
-    if result.returncode == 0:
-        return Links(made="made the recorded symlinks")
 
     try:
         problems, rows = _read_report(result.stdout)
     except ValueError:
+        if result.returncode == 0:
+            return Links(made="made the recorded symlinks")
         return unknown(_last_line(result.stderr, result.stdout))
+    made = _made(worktree, rows)
+    if result.returncode == 0:
+        return Links(made=made)
     failed = [row for row in rows if row.required and not row.ok]
     if problems:
         return unknown("; ".join(problems))
     if not failed:
         return unknown(f"it exited {result.returncode} and named no symlink")
     return Links(
-        made="made some of the recorded symlinks" if any(r.ok for r in rows) else "",
+        made=made,
         notes=(
             *(_row_note(worktree, row) for row in failed),
             f"once the recorded symlinks can be made, {by_hand}",
