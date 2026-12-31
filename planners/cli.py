@@ -356,8 +356,8 @@ def _resolve_plan(plans_dir: Path, ref: str) -> Path:
         _err(
             f"{found.label} is a nested subplan of plan {number}, not a plan of "
             f"its own. `planners subplans {number} --start {letter}` and `--finish "
-            f"{letter}` take it through its work, and `--set {letter}=<status>` makes "
-            "any other change of status."
+            f"{letter}` take it through its work, and `planners subplans {number} "
+            f"--set {letter}=<status>` makes any other change of status."
         )
         raise typer.Exit(1)
     return found.plan
