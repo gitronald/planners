@@ -80,14 +80,18 @@ _PLAN_REF_RE = re.compile(r"^\d+[a-z]?$")
 _LINK_RE = re.compile(r"^\[([^\]]*)\]\([^)]*\)$")
 _CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
 # The headings a subplan's Log entry files unfinished business under, of those the
-# `add` skill suggests: as a list item (`- Not verified: ...`) or a heading of its own.
+# `add` skill suggests: as a list item (`- Not verified: ...`), a heading of its own, or
+# an entry's sentence (`- **<stamp>** — Not verified: ...`). The last needs the colon,
+# since a sentence can start with one of the words and mean something else.
 OPEN_HEADINGS = ("Deferred", "Gaps", "Not verified", "Surprises")
+_OPEN = f"(?:{'|'.join(OPEN_HEADINGS)})"
 _OPEN_RE = re.compile(
-    r"^(?:\s*[-*+]|#{3,6})\s+[*_]*(?:" + "|".join(OPEN_HEADINGS) + r")\b(.*)$",
+    rf"^\s*(?:[-*+]|#{{3,6}}|[-*+] \*\*[^*]+\*\* —(?=\s+[*_]*{_OPEN}[*_]*:))"
+    rf"\s+[*_]*{_OPEN}\b(.*)$",
     re.IGNORECASE,
 )
 _NOTHING_RE = re.compile(r"^[\W_]*(?:none|nothing|n/a)?[\W_]*$", re.IGNORECASE)
-_LOG_HEADING_RE = re.compile(r"^(#{1,6})\s")
+_LOG_HEADING_RE = re.compile(r"^\s*(#{1,6})\s")
 # A list item's marker, with the indent ahead of it.
 _ITEM_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 
@@ -506,7 +510,8 @@ def handoff_next(text: str, prefix: str, subplans: Sequence[SubplanMetadata]) ->
 def _item_end(lines: list[str], fenced: list[bool], start: int) -> int:
     """The index after the last line of the list item or section at ``start``.
 
-    A heading's section runs to the next heading of its level or above. A list item
+    A heading's section runs to the next heading of its level or above, or to a line
+    indented less than the heading, where the note that holds it ends. A list item
     holds the lines indented further than its marker, the blank lines among them,
     and a line of its own paragraph that was wrapped without an indent.
     """
@@ -515,17 +520,21 @@ def _item_end(lines: list[str], fenced: list[bool], start: int) -> int:
     end = start + 1
     for i in range(start + 1, len(lines)):
         line = lines[i]
+        if not line.strip():
+            continue
         above = None if fenced[i] else _LOG_HEADING_RE.match(line)
+        depth = len(line) - len(line.lstrip())
         if heading is not None:
+            if depth < indent:
+                break
             if above and len(above.group(1)) <= len(heading.group(1)):
                 break
-        elif line.strip():
-            deeper = len(line) - len(line.lstrip()) > indent
-            wrapped = end == i and not fenced[i] and not _ITEM_RE.match(line)
-            if above or not (deeper or wrapped):
+        else:
+            starts = above or _ITEM_RE.match(line)
+            wrapped = end == i and not fenced[i] and not starts
+            if not (depth > indent or wrapped):
                 break
-        if line.strip():
-            end = i + 1
+        end = i + 1
     return end
 
 

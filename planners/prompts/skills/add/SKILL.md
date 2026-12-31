@@ -227,8 +227,9 @@ looking for:
 `{cli} subplans {NNN} --open` prints what every subplan's Log holds under
 *Deferred*, *Gaps*, *Not verified*, and *Surprises*, by letter, for the
 umbrella's Handoff and the report at the end of a run. It finds an item by its
-first words, so write the heading as the table does. It leaves out an item that
-says only "none".
+first words, so write the heading as the table does: as a nested line, as a
+markdown heading, or at the start of the entry's own sentence with a colon after
+it (`Not verified: ...`). It leaves out an item that says only "none".
 
 ### Lettered sibling plans, on request
 

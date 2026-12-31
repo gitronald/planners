@@ -508,6 +508,24 @@ def _logged(log: str) -> str:
         ),
         # An item ends at a heading, whatever its indent.
         ("- Gaps: one\n### Next\n", ["- Gaps: one"]),
+        # An entry of one line, with what nests under it.
+        (
+            "- **x** — Not verified: macOS\n  - or BSD\n- **y** — Gaps: none\n"
+            "- **z** — **Gaps:** the parser\n",
+            [
+                "- **x** — Not verified: macOS\n  - or BSD",
+                "- **z** — **Gaps:** the parser",
+            ],
+        ),
+        # A heading inside a note, which `log` indents with it.
+        (
+            "- **x** — Built.\n  ### Gaps\n\n  The parser.\n  - one\n"
+            "  ### Done\n  All.\n"
+            "- **y** — More.\n  #### Deferred\n  The cache.\n- **z** — Last.\n",
+            ["### Gaps\n\nThe parser.\n- one", "#### Deferred\nThe cache."],
+        ),
+        # A sentence that only starts with one of the words.
+        ("- **x** — Surprises aside, it was quick: a day.\n", []),
         # Said to be none, or not one of the headings.
         ("- Gaps: none.\n- Deferred: nothing\n- **Surprises**\n", []),
         ("- Gapsy: x\n- The gaps: y\n- Done. Not verified: z\n", []),
