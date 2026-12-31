@@ -3355,6 +3355,11 @@ def subplans(
     they did in place of the list. ``--open`` prints what the subplans' Logs leave
     open, for the umbrella's Handoff and the report at the end of a run. ``--set``
     makes every other status change, and writes no commit.
+
+    ``--start`` and ``--finish`` refuse on a branch other than the one the umbrella
+    or the subplan records. ``--start``, and ``--finish`` with ``--commit``, refuse
+    while another subplan has a status that is not committed, since the commit
+    carries the whole table.
     """
     _refuse_mixed_modes(
         {

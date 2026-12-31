@@ -45,9 +45,12 @@ go through `{cli} subplans`, not a hand edit:
 Each changes the subplan's frontmatter, which is the status of record, and
 regenerates the umbrella's table in the same step. `--start` commits both files.
 `--finish` leaves them to ride with the last commit of the work, unless
-`--commit` is given. `--set` commits nothing. Several `--set` options are
-applied together or not at all, and a file with no frontmatter is refused
-rather than given one. The subplan's log entries go in its own `## Log`.
+`--commit` is given. `--set` commits nothing. `--start` and `--finish` refuse off
+the branch of the work, and a commit by either refuses while another subplan has
+a status that is not committed, naming the files to commit first. Several
+`--set` options are applied together or not at all, and a file with no
+frontmatter is refused rather than given one. The subplan's log entries go in
+its own `## Log`.
 `retire`, `set-pr`, and `implemented` take the lettered reference directly
 (`{cli} retire 012d --into 015`).
 
