@@ -100,8 +100,9 @@ def run_bounded(
 
     A command that asks a question reads end-of-file and does not wait. Past
     ``timeout`` seconds it raises :class:`subprocess.TimeoutExpired`. The command
-    gets a process group of its own, killed whole, since a launcher such as ``uvx``
-    runs the real command as a child that would outlive it.
+    gets a process group of its own, killed whole on POSIX, since a launcher such as
+    ``uvx`` runs the real command as a child that would outlive it. Elsewhere only the
+    command itself is killed.
     """
     with subprocess.Popen(
         list(argv),

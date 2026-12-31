@@ -95,7 +95,7 @@ frontmatter, run `{cli} index`, or redo a step by hand.
 **Read the `note:` lines under `setup`.** A worktree has the tracked files and nothing
 else, and the rest is per-repo knowledge, so `start` reports what it does not guess: a
 dependency on a relative path (`path = "../lib"`, which resolves from the main checkout
-and not a worktree), a top-level symlink no record names, an environment no
+and not a worktree), a top-level symlink the worktree still lacks, an environment no
 `uv.lock` describes. Deal with each as the repo's own instructions say.
 
 **Recorded symlinks.** In a repo with a `.symlinks.toml` and no hook, `start` runs
