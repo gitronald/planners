@@ -433,6 +433,7 @@ def test_finish_writes_nothing_when_the_table_cannot_be_written(
     assert _snapshot(plan_dir) == before
 
 
+@pytest.mark.parametrize("commit", [[], ["--commit"]], ids=["", "commit"])
 @pytest.mark.parametrize(
     ("handoff", "reminded"),
     [
@@ -443,11 +444,16 @@ def test_finish_writes_nothing_when_the_table_cannot_be_written(
     ],
 )
 def test_finish_reminds_when_the_handoff_names_the_subplan_as_next(
-    handoff: str, reminded: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    handoff: str,
+    reminded: bool,
+    commit: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _repo(tmp_path, {"b-build": "active", "c-doc": "draft"}, handoff=handoff)
     monkeypatch.chdir(tmp_path)
-    result = runner.invoke(app, ["subplans", "012", "--finish", "b"], input="Built.\n")
+    args = ["subplans", "012", "--finish", "b", *commit]
+    result = runner.invoke(app, args, input="Built.\n")
     assert result.exit_code == 0, result.output
     said = "the Handoff of plan 012 still names 012b as the next subplan"
     assert (said in result.output) is reminded
@@ -656,6 +662,33 @@ def test_a_subplan_with_a_branch_of_its_own_runs_on_either(
     args = ["subplans", "012", "--finish", "b", "--commit"]
     finished = runner.invoke(app, args, input="Built it.\n")
     assert finished.exit_code == 0, finished.output
+
+
+@pytest.mark.parametrize(
+    ("option", "status"), [("--start", "active"), ("--finish", "done")]
+)
+def test_a_rerun_regenerates_the_table_before_it_commits(
+    option: str, status: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The first run's files are in the tree, and the table was put back since, as by
+    # a checkout of plan.md alone.
+    before = {"--start": "draft", "--finish": "active"}[option]
+    plan_dir = _repo(tmp_path, {"b-build": before})
+    table = (plan_dir / "plan.md").read_text(encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    hook = _reject_commits(tmp_path)
+    commit = ["--commit"] if option == "--finish" else []
+    args = ["subplans", "012", option, "b", *commit]
+    assert runner.invoke(app, args, input="Built it.\n").exit_code == 1
+    hook.unlink()
+    (plan_dir / "plan.md").write_text(table, encoding="utf-8")
+
+    retried = runner.invoke(app, args, input="Built it.\n")
+    assert retried.exit_code == 0, retried.output
+    assert f"| Step | {status} |" in git_out(
+        tmp_path, "show", f"HEAD:{_PLAN_DIR}/plan.md"
+    )
+    assert runner.invoke(app, ["subplans", "012"]).exit_code == 0
 
 
 # --- the close

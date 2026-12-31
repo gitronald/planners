@@ -764,3 +764,14 @@ def test_subplans_open_on_a_plan_with_none(
     result = runner.invoke(app, ["subplans", "012", "--open"])
     assert result.exit_code == 0, result.output
     assert result.output == "plan 012 has no nested subplans\n"
+
+
+@pytest.mark.parametrize("option", ["--write", "--require-closed"])
+def test_subplans_set_goes_with_the_other_options_of_the_listing(
+    option: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_dir = _repo(tmp_path, subplans={"b-build.md": _subplan("active")})
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["subplans", "012", "--set", "b=done", option])
+    assert result.exit_code == 0, result.output
+    assert "status: done" in (plan_dir / "subplans" / "b-build.md").read_text()

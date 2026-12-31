@@ -601,3 +601,18 @@ def test_implemented_says_nothing_about_finished_subplans(
     result = runner.invoke(app, ["implemented", "005"])
     assert result.exit_code == 0, result.output
     assert "warning" not in result.output
+
+
+def test_implemented_on_a_subplan_says_nothing_about_its_siblings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "repo"
+    path = _repo(root)
+    _with_subplans(root, {"a": "active", "b": "draft"})
+    commit_all(root, "split the plan")
+    monkeypatch.chdir(root)
+    result = runner.invoke(app, ["implemented", "005a"])
+    assert result.exit_code == 0, result.output
+    assert "warning" not in result.output
+    sub = path.parent / "subplans" / "a-step.md"
+    assert "status: implemented" in sub.read_text(encoding="utf-8")
