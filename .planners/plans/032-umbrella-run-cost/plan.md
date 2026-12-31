@@ -168,6 +168,19 @@ easy to miss or the step is awkward. The rest are things the text does not cover
   - `ruff format --check`, `ruff check`, `pyrefly check`, `planners validate .`, and `pytest` all exit 0: 1025 tests, coverage 95.6%.
   - Not verified: listed in the Handoff.
 - **2026-12-30T14:43:52-08:00** — Implemented: 12 commits ahead of `dev`.
+- **2026-12-30T17:31:45-08:00** — Review follow-up. The review at `889e33e` raised nine findings and eight mutations no test caught. All nine reproduced as failing tests or by reading, and are fixed, except for the parts named under No-op. The full checks at `b532b64` exit 0: `ruff format --check`, `ruff check`, `pyrefly check`, `planners validate .`, and `pytest` (1073 tests).
+  - Finding 1, `ff56970`: `--start`, and `--finish` with `--commit`, refuse while another subplan's status differs from `HEAD`, and print the `git add` line for it. A sibling edit that leaves its status alone is not refused, since the table does not show it. Test: `test_a_commit_refuses_to_leave_out_another_subplans_status`.
+  - Finding 2, `3f6dbb5`: the `close` skill gives `--finish <letter> --commit`, and `--set <letter>=active` first for a `draft` or `blocked` subplan. Tests: `test_the_close_skill_commits_what_it_finishes` and `test_a_subplan_finished_at_the_close_leaves_nothing_uncommitted`.
+  - Finding 3, `51c6ac0`: `--start` and `--finish` share one branch check, made ahead of the subplan's status. It applies without `--commit` too, since the files are left to be committed where they are written. Test: `test_finish_refuses_off_the_branch_of_the_work`.
+  - Finding 4, `58b453a`: the note is always read, and is written unless the Log already ends with the same entry. Tests: `test_finish_writes_the_note_after_another_entry_and_set` and `test_finish_writes_the_note_of_a_new_subplan_that_set_marked_done`.
+  - Finding 5, `9d3b57e`: the Handoff reader takes a lettered plan's prefix. Test: `test_handoff_next_under_a_lettered_plan`.
+  - Finding 6, `5b892f6`: `--open` reads a heading inside a note, and an entry whose sentence starts with a heading and a colon. Test: new cases of `test_open_items_reads_the_suggested_headings`.
+  - Finding 7, `61e15c2`: the reminder reads one sentence at a time, which ends the false one. Test: new cases of `test_handoff_next_reads_the_subplan_named_as_next`.
+  - Finding 8, `0917540`: after a rejected commit, `--start`, `--finish --commit`, and `handoff` say to run the same command again. Tests: `test_a_rejected_commit_says_to_run_the_command_again` and `test_handoff_again_commits_after_a_hook_rejected_it`.
+  - Finding 9, `abb84e7` and `b532b64`: the `conclude` help and the refusal of a nested subplan name `--start` and `--finish`. `abb84e7` alone fails one test in `test_cli_block.py`, which `b532b64` puts right.
+  - Test gaps, `5cbcbf1` and `51c6ac0`: each of the eight mutations was made again, one at a time, and now fails a test.
+  - No-op, from finding 1: `planners log {NNN}` on an umbrella still commits the table without a sibling's file. The code at `5aad9ee` does the same after `--set`, so it was there before this plan, and refusing a Log note is a change of its own. It is question 4 in the Handoff.
+  - No-op, from finding 7: a "Next" heading over a list gives no reminder. Reading it means carrying a heading into the text below it, for a reminder that costs nothing when it is missed.
 
 ## Handoff
 
