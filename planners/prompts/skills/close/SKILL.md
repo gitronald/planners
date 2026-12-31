@@ -67,8 +67,11 @@ with the subplan frontmatter. Refuse to close while it fails. Resolve each liste
 subplan by finishing it or moving it:
 
 - **Finished** — its checks ran and passed, and
-  `{cli} subplans {NNN} --finish <letter>` records it, with its Log entry on
-  stdin.
+  `{cli} subplans {NNN} --finish <letter> --commit` records it, with its Log
+  entry on stdin, and commits it, since the work is already committed. It takes
+  an `active` or `implemented` subplan. For a `draft` or `blocked` one whose work
+  is in fact done, run `{cli} subplans {NNN} --set <letter>=active` first; the
+  one commit then carries both changes.
 - **Moved** — a step that waits on people (a decision, a manual check, someone
   else's input) often outlasts the code and is carried to a follow-up plan. Its
   subplan closes as `retired` with `moved_to`:

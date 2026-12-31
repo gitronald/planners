@@ -640,3 +640,34 @@ def test_a_subplan_with_a_branch_of_its_own_runs_on_either(
     args = ["subplans", "012", "--finish", "b", "--commit"]
     finished = runner.invoke(app, args, input="Built it.\n")
     assert finished.exit_code == 0, finished.output
+
+
+# --- the close
+
+
+def test_the_close_skill_commits_what_it_finishes() -> None:
+    body = runner.invoke(app, ["skill", "close"]).output
+    finished = body[body.index("- **Finished**") : body.index("- **Moved**")]
+    assert "--finish <letter> --commit`" in finished
+    assert "--set <letter>=active`" in finished
+
+
+@pytest.mark.parametrize("status", ["active", "blocked", "draft"])
+def test_a_subplan_finished_at_the_close_leaves_nothing_uncommitted(
+    status: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The steps the close skill gives, for a subplan whose work is already in.
+    _repo(tmp_path, {"b-build": status})
+    monkeypatch.chdir(tmp_path)
+    if status != "active":
+        ready = runner.invoke(app, ["subplans", "012", "--set", "b=active"])
+        assert ready.exit_code == 0, ready.output
+    args = ["subplans", "012", "--finish", "b", "--commit"]
+    finished = runner.invoke(app, args, input="Built it.\n")
+    assert finished.exit_code == 0, finished.output
+    closed = runner.invoke(app, ["conclude", "012", "--no-pr"])
+    assert closed.exit_code == 0, closed.output
+    assert git_out(tmp_path, "status", "--porcelain") == ""
+    assert "status: done" in git_out(
+        tmp_path, "show", f"HEAD:{_PLAN_DIR}/subplans/b-build.md"
+    )
