@@ -181,6 +181,9 @@ easy to miss or the step is awkward. The rest are things the text does not cover
   - Test gaps, `5cbcbf1` and `51c6ac0`: each of the eight mutations was made again, one at a time, and now fails a test.
   - No-op, from finding 1: `planners log {NNN}` on an umbrella still commits the table without a sibling's file. The code at `5aad9ee` does the same after `--set`, so it was there before this plan, and refusing a Log note is a change of its own. It is question 4 in the Handoff.
   - No-op, from finding 7: a "Next" heading over a list gives no reminder. Reading it means carrying a heading into the text below it, for a reminder that costs nothing when it is missed.
+- **2026-12-30T17:37:52-08:00** — The owner approved the close through the PR and kept the default for all four Handoff questions.
+  - The orchestrating session ran the check gate itself at `e05e09d`: `ruff format --check`, `ruff check`, `pyrefly check`, `planners validate`, and `pytest` (1073 passed, 95.65% coverage) all exit 0, and CI passes on Python 3.11 to 3.14.
+  - The review's fixes have tests. They did not get a second independent review.
 
 ## Handoff
 
