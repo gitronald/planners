@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Maintenance only: the test and release workflows, the development tooling, and the
+  locked dependencies are brought up to date. The commands, the skills, and the rules are
+  unchanged.
+
 ## [0.22.0] - 2026-12-30
 
 ### Added
