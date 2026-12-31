@@ -458,6 +458,16 @@ def test_handoff_next_reads_the_subplan_named_as_next(
     assert handoff_next(text, "012", subs) == letter
 
 
+def test_handoff_next_under_a_lettered_plan() -> None:
+    # A lettered sibling plan can hold subplans of its own, made by hand.
+    subs = [_sub("b"), _sub("c")]
+    assert handoff_next("## Handoff\n\nNext: 012ac\n", "012a", subs) == "c"
+    assert handoff_next("## Handoff\n\nNext: 012c, 12ab\n", "012a", subs) == "b"
+    # The number stays in the pattern when it is zero, so "an" is not a letter n.
+    assert handoff_next("## Handoff\n\nNext: an hour\n", "000a", [_sub("n")]) == ""
+    assert handoff_next("## Handoff\n\nNext: 000an\n", "000a", [_sub("n")]) == "n"
+
+
 def test_handoff_next_without_a_handoff_or_subplans() -> None:
     assert handoff_next("## Log\n\nNext: 012b\n", "012", [_sub("b")]) == ""
     assert handoff_next("## Handoff\n\nNext: 012b\n", "012", []) == ""

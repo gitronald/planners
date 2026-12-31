@@ -443,7 +443,7 @@ def table_note(text: str, letter: str) -> str:
     return cells[names.index("note")].replace("\\|", "|")
 
 
-def handoff_next(text: str, number: str, subplans: Sequence[SubplanMetadata]) -> str:
+def handoff_next(text: str, prefix: str, subplans: Sequence[SubplanMetadata]) -> str:
     """The letter of the subplan that the umbrella's Handoff names as next, or ``""``.
 
     The rule asks for a line such as ``**Next:** `012d`, because ...``. What is
@@ -453,13 +453,17 @@ def handoff_next(text: str, number: str, subplans: Sequence[SubplanMetadata]) ->
     (``012d``), its letter in backticks or as a link's text, the words ``subplan
     d``, or its file's name. This serves a reminder, so a wording it misses costs
     nothing but the reminder.
+
+    ``prefix`` is the umbrella's, ``012``, or ``012a`` for a lettered plan.
     """
     span = section_span(text, "Handoff")
     if span is None:
         return ""
+    # Without its leading zeros, which a reference may leave out; 000 keeps one.
+    short = re.sub(r"^0+(?=\d)", "", prefix)
     names = "|".join(re.escape(f"{sub.letter}-{sub.step}") for sub in subplans)
     named = re.compile(
-        rf"\b0*{int(number)}([a-z])\b"
+        rf"\b0*{short}([a-z])\b"
         r"|`([a-z])`"
         r"|\[`?([a-z])`?\]\("
         r"|\b(?i:subplan) ([a-z])\b" + (rf"|\b({names})\b" if names else ""),
