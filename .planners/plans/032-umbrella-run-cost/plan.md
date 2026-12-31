@@ -184,15 +184,16 @@ easy to miss or the step is awkward. The rest are things the text does not cover
 
 ## Handoff
 
-The seven decisions are built, in the order the Log gives, and wait for the review.
+The seven decisions are built, in the order the Log gives. A first review is done, and its
+findings are fixed on the branch; the Log's *Review follow-up* entry gives each one.
 Decision 3's reminder, the refusals, and `--open` were also run by hand in a throwaway
 repository.
 
-**Next:** the owner's review, then the close through the PR.
+**Next:** the owner's approval, then the close through the PR.
 
 ### Questions for the owner
 
-The run took the default beside each. All three can still be changed on the branch.
+The run took the default beside each. All of them can still be changed on the branch.
 
 1. The subject `--finish --commit` writes. Default: `plan [log]: {NNN}<letter> - <step>`,
    the subject a subplan's Log commit already has. A `plan [done]` subject would be a new
@@ -202,6 +203,9 @@ The run took the default beside each. All three can still be changed on the bran
    refusal would sometimes stop on a sentence it misread.
 3. Whether the stopping point has a number. Default: none. The `implement` skill says that
    a run of more than a few subplans should end a session at a boundary, as decision 4 says.
+4. Whether `planners log {NNN}` on an umbrella should refuse, as `--start` now does, while a
+   subplan's status is not committed. It commits the table without that subplan's file.
+   Default: left alone, since it did so before this plan and the fix changes `log`.
 
 ### Not verified
 
