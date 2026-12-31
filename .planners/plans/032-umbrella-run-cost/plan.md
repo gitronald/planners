@@ -1,11 +1,11 @@
 ---
 id: 32
 slug: umbrella-run-cost
-status: active
+status: done
 branch: feature/032-umbrella-run-cost
 created: 2026-12-08T01:45:31-08:00
-concluded:
-pr:
+concluded: 2026-12-30T17:31:45-08:00
+pr: https://github.com/gitronald/planners/pull/95
 ---
 
 # Cut the cost of running an umbrella's subplans in order
@@ -143,3 +143,89 @@ easy to miss or the step is awkward. The rest are things the text does not cover
   - Base: `dev` at `5aad9ee`
   - Worktree: `.worktrees/032-umbrella-run-cost`
   - PR: pending
+- **2026-12-30T14:24:07-08:00** — Run as a pipeline. No review or close was named, so the defaults apply: one full review by a worker that did not write the code, a stop for the owner's approval, then the close through the PR into dev. Open questions 1 to 3 were not answered before the start; the work takes a reversible default for each and lists it in the Handoff for that stop.
+- **2026-12-30T14:27:07-08:00** — Ran the plan's first checks against the code at `eeef996`, and reread its claims there.
+  - `planners implemented` on an umbrella never reads its subplans. `conclude` and `retire` refuse over an unfinished one, so `implemented` gets the warning the plan describes, for one that is `draft`, `active`, or `blocked`.
+  - `planners log {NNN}<letter>` already commits `plan [log]: {NNN}<letter> - <step>`, so `--finish --commit` shares that code, along with the check for local paths and the repair of a stale index.
+  - The rule names two subjects a session writes by hand, as the plan says, but there is a third: the `update` skill gives `plan [block]: {NNN}<letter> - <step>` for a nested subplan set to `blocked`. The rule will list it. The hand-written `plan [activate]` subject goes away, since `--start` writes it.
+  - The guide's command table is the Usage section of `README.md`.
+  - The base has not moved since the activation. The suite passes there: 940 tests, coverage 95%.
+  - Open questions, with the default taken for each: (1) `--finish --commit` keeps the `plan [log]` subject, which exists already; (2) `--finish` reminds and does not refuse, as decision 3 says; (3) the skill says that a run of more than a few subplans should stop at a boundary, with no fixed number, as decision 4 says.
+- **2026-12-30T14:27:28-08:00** — PR opened: https://github.com/gitronald/planners/pull/95
+- **2026-12-30T14:31:27-08:00** — Added `planners subplans <N> --start <letter>` and `--finish <letter>` (decision 1), with the refusal of a `blocked` subplan (decision 5) and the Handoff reminder (decision 3).
+  - Departures: the commands' text is in the same commit as the commands, not in a commit ahead of them, so the skills never describe a command that does not exist. The order of the plan's steps 2 to 4 changes with it.
+  - Added beyond the spec: `--start` refuses under an umbrella that is not `active`, and on a branch other than the one the umbrella or the subplan records. The main checkout's copy of the umbrella reads `active` too, so without the check a session there would commit the change to the mainline.
+  - Added beyond the spec: `--start` on a subplan that `--set` made `active`, uncommitted, makes the commit. It is the way past a refusal when the user says to, and no session writes a `plan [activate]` subject by hand any more.
+  - Added beyond the spec: `--finish` takes `--allow-local-paths`, since it shares the refusal `log` has.
+  - A `retired` subplan in `needs` counts as not `done`, as the plan words it, and the refusal says to take it out of the `needs:` line.
+  - The reminder reads the first list item or paragraph of the Handoff that has the word "next" and a subplan's reference. A wording it does not read gives no reminder.
+- **2026-12-30T14:41:00-08:00** — Added `planners handoff <NNN>` (decision 2), which commits a rewritten Handoff as `plan [handoff]: {NNN} - <slug>` and shares the comparison `review --commit` uses. It also refuses when the Handoff did not change, and a plan file that is not committed yet.
+- **2026-12-30T14:41:32-08:00** — Added `planners subplans <N> --open` (decision 7). It reads an item by its first words, as a list item or as a heading, leaves out one that says only "none", and exits 1 when a subplan cannot be read, since the list is then incomplete.
+- **2026-12-30T14:42:00-08:00** — `planners implemented` on an umbrella now warns when a nested subplan is `draft`, `active`, or `blocked`, and marks the plan all the same. A subplan file that cannot be read gets a warning too.
+- **2026-12-30T14:42:28-08:00** — Wrote the text for decisions 3, 4, and 5 into the rule and the `add`, `implement`, and `update` skills. The step that opens the Handoff's next line is shown as `**Next:** ` and the subplan's reference, the form the reminder reads.
+- **2026-12-30T14:43:06-08:00** — Read the diff back against the plan. One fault found and corrected, with a test: `--finish --commit` on a subplan that `--set` had marked `done` dropped the note and said it was already written. It now writes the entry unless the subplan's Log has gained one since `HEAD`.
+- **2026-12-30T14:43:50-08:00** — Ran the full checks at `8a22901`, with `dev` unmoved since the activation, so there was no base to merge.
+  - `ruff format --check`, `ruff check`, `pyrefly check`, `planners validate .`, and `pytest` all exit 0: 1025 tests, coverage 95.6%.
+  - Not verified: listed in the Handoff.
+- **2026-12-30T14:43:52-08:00** — Implemented: 12 commits ahead of `dev`.
+- **2026-12-30T17:31:45-08:00** — Review follow-up. The review at `889e33e` raised nine findings and eight mutations no test caught. All nine reproduced as failing tests or by reading, and are fixed, except for the parts named under No-op. The full checks at `b532b64` exit 0: `ruff format --check`, `ruff check`, `pyrefly check`, `planners validate .`, and `pytest` (1073 tests).
+  - Finding 1, `ff56970`: `--start`, and `--finish` with `--commit`, refuse while another subplan's status differs from `HEAD`, and print the `git add` line for it. A sibling edit that leaves its status alone is not refused, since the table does not show it. Test: `test_a_commit_refuses_to_leave_out_another_subplans_status`.
+  - Finding 2, `3f6dbb5`: the `close` skill gives `--finish <letter> --commit`, and `--set <letter>=active` first for a `draft` or `blocked` subplan. Tests: `test_the_close_skill_commits_what_it_finishes` and `test_a_subplan_finished_at_the_close_leaves_nothing_uncommitted`.
+  - Finding 3, `51c6ac0`: `--start` and `--finish` share one branch check, made ahead of the subplan's status. It applies without `--commit` too, since the files are left to be committed where they are written. Test: `test_finish_refuses_off_the_branch_of_the_work`.
+  - Finding 4, `58b453a`: the note is always read, and is written unless the Log already ends with the same entry. Tests: `test_finish_writes_the_note_after_another_entry_and_set` and `test_finish_writes_the_note_of_a_new_subplan_that_set_marked_done`.
+  - Finding 5, `9d3b57e`: the Handoff reader takes a lettered plan's prefix. Test: `test_handoff_next_under_a_lettered_plan`.
+  - Finding 6, `5b892f6`: `--open` reads a heading inside a note, and an entry whose sentence starts with a heading and a colon. Test: new cases of `test_open_items_reads_the_suggested_headings`.
+  - Finding 7, `61e15c2`: the reminder reads one sentence at a time, which ends the false one. Test: new cases of `test_handoff_next_reads_the_subplan_named_as_next`.
+  - Finding 8, `0917540`: after a rejected commit, `--start`, `--finish --commit`, and `handoff` say to run the same command again. Tests: `test_a_rejected_commit_says_to_run_the_command_again` and `test_handoff_again_commits_after_a_hook_rejected_it`.
+  - Finding 9, `abb84e7` and `b532b64`: the `conclude` help and the refusal of a nested subplan name `--start` and `--finish`. `abb84e7` alone fails one test in `test_cli_block.py`, which `b532b64` puts right.
+  - Test gaps, `5cbcbf1` and `51c6ac0`: each of the eight mutations was made again, one at a time, and now fails a test.
+  - No-op, from finding 1: `planners log {NNN}` on an umbrella still commits the table without a sibling's file. The code at `5aad9ee` does the same after `--set`, so it was there before this plan, and refusing a Log note is a change of its own. It is question 4 in the Handoff.
+  - No-op, from finding 7: a "Next" heading over a list gives no reminder. Reading it means carrying a heading into the text below it, for a reminder that costs nothing when it is missed.
+- **2026-12-30T17:37:52-08:00** — The owner approved the close through the PR and kept the default for all four Handoff questions.
+  - The orchestrating session ran the check gate itself at `e05e09d`: `ruff format --check`, `ruff check`, `pyrefly check`, `planners validate`, and `pytest` (1073 passed, 95.65% coverage) all exit 0, and CI passes on Python 3.11 to 3.14.
+  - The review's fixes have tests. They did not get a second independent review.
+
+## Handoff
+
+The seven decisions are built and reviewed, and the review's findings are fixed; the Log's
+*Review follow-up* entry gives each one. Nothing is left to do under this plan.
+
+### Questions, answered by the owner on 2026-12-30
+
+1. The subject `--finish --commit` writes: `plan [log]: {NNN}<letter> - <step>`, the subject
+   a subplan's Log commit already had.
+2. Whether `--finish` refuses when the Handoff still names the finished subplan as next: no,
+   it prints a reminder.
+3. Whether the stopping point has a number: no. The `implement` skill says "more than a few
+   subplans".
+4. Whether `planners log {NNN}` on an umbrella refuses while a subplan's status is not
+   committed: no, it is left as it was before this plan.
+
+### Not verified
+
+- The text has not been followed by a session running a real umbrella from start to end.
+- Windows, and files with CRLF line endings.
+- Installed copies of the two rules, on any machine. They are generated by
+  `planners install` and change after the next release, not at the merge.
+
+### Seen and left alone
+
+- After a rejected commit, `planners review --commit` suggests a `--no-commit` option it does
+  not have. It did so before this plan.
+
+## Retrospective
+
+- All seven decisions were built as worded. The order changed: each command's text went in
+  with the command, not ahead of it, so no commit describes a command that does not exist.
+  A plan that adds commands should pair the two from the start.
+- Leaving `--finish` uncommitted by default, so the Log entry rides with the work, opened the
+  review's most serious finding: the next `--start` committed the table without the finished
+  subplan's file. A default that leaves files uncommitted needs the next command to check
+  for them, and a test that runs the two in sequence.
+- The reviewer ran the commands in throwaway repositories and tried small breakages against
+  the tests. That found the faults in commands run one after another and eight gaps, all
+  behind a passing suite with 95% coverage.
+- The reminder reads prose and will miss some wordings. That is acceptable only because it
+  is a reminder, which is also why it does not refuse.
+- The plan came from reading one long run back. Running the next real umbrella with these
+  commands, and reading that back, is what would show whether the cost went down.

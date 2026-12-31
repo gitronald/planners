@@ -104,6 +104,7 @@ planners activate <NNN>                  # flip a plan to active, fill branch:, 
 planners set-pr <NNN> <url>              # record a plan's PR, log it, refresh the index, and commit
 planners implemented <NNN>               # mark pushed work implemented, log it, and take the PR out of draft
 planners log <NNN> "<note>"              # append a Log entry stamped from the clock, and commit (- reads stdin)
+planners handoff <NNN>                   # commit a rewritten Handoff section; refuses when the plan changed anywhere else
 planners block <NNN>                     # mark a draft or active plan blocked, refresh the index, and commit
 planners conclude <NNN>                  # close a plan as done: concluded from git, null fields, index, commit
 planners finish <NNN>                    # after the merge: remove the worktree, pull, delete the branch, re-point hooks (runs from the worktree too)
@@ -111,6 +112,9 @@ planners finish <NNN> --print-merge      # print the merge command for the sessi
 planners retire <NNN>                    # close a plan as retired (--into <NNN>: where the work went)
 planners add <slug> --parent <NNN> --nested   # scaffold a nested subplan under an umbrella (--needs <letter>: what it depends on)
 planners subplans <NNN>                  # list nested subplans; fail if the umbrella's table disagrees
+planners subplans <NNN> --start <letter>     # set a nested subplan active and commit it; refuses while it is blocked or needs one that is not done
+planners subplans <NNN> --finish <letter>    # log a nested subplan's result from stdin and set it done, to commit with the work (--commit: commit it alone)
+planners subplans <NNN> --open           # print what the subplans' Logs hold under Deferred, Gaps, Not verified, and Surprises; reads only
 planners list                            # print the open plans as a table (-s <status> or -s all for others, --json); reads only
 planners review                          # report what changed around each open plan (-s all, --json); reads only
 planners base                            # print the repo's mainline branch (--all: every one)
@@ -152,8 +156,10 @@ planners permissions --level assist      # print an automation-level permission 
 > and `moved_to` optional), and that frontmatter is the status of record: the umbrella's table is
 > generated from it, between two marker comments. `planners subplans <NNN>` lists the subplans and
 > exits non-zero when the table disagrees; `--write` regenerates the table's Status column and
-> leaves the hand-written columns alone; `--set <letter>=<status>` changes one subplan and the
-> table in the same step; `--require-closed` is the check an umbrella passes before it closes.
+> leaves the hand-written columns alone; `--start <letter>` and `--finish <letter>` take one
+> subplan through its work, changing its status and the table in the same step;
+> `--set <letter>=<status>` makes any other status change; `--require-closed` is the check an
+> umbrella passes before it closes.
 > Nested subplans stay out of the index and out of `validate` unless `validate --subplans` opts in.
 > `--parent` without `--nested` still makes a lettered sibling plan (`010a-<slug>/`), for a step
 > that needs a branch, PR, and lifecycle of its own.

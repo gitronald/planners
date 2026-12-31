@@ -14,7 +14,8 @@ and the steps that set a subplan's status do not.
   between them run in parallel. Read each phase's results before launching the
   next.
 - **Mark the subplan active first.** Before a phase is launched, set its
-  subplans to `active` and commit that change. A run whose first phase is a
+  subplans to `active` with `{cli} subplans {NNN} --start <letter>`, which commits
+  each change. A run whose first phase is a
   spike otherwise has nothing to commit, so the branch stays level with the
   base, the draft PR cannot open, and the plan files say nothing is in progress
   while agents are at work.

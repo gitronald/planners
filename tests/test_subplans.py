@@ -9,11 +9,14 @@ from planners.subplans import (
     SubplanError,
     SubplanMetadata,
     check_set,
+    handoff_next,
     is_subplan_filename,
+    open_items,
     phases,
     render_order,
     render_subplan,
     table_disagreements,
+    table_note,
     write_table,
 )
 
@@ -404,3 +407,140 @@ def test_write_table_appends_a_row_ahead_of_a_blank_line_before_the_end() -> Non
         "| [b](subplans/b-step-b.md) | step-b | draft |  |\n"
         f"\n{TABLE_END}\n" in out
     )
+
+
+_NOTED = (
+    f"## Plan\n\n{TABLE_START}\n| Subplan | Status | Note |\n|---|---|---|\n"
+    f"| [a](subplans/a-look.md) | blocked | question 2, x \\| y |\n| b | draft |\n"
+    f"{TABLE_END}\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "letter", "note"),
+    [
+        (_NOTED, "a", "question 2, x | y"),
+        (_NOTED, "b", ""),
+        (_NOTED, "c", ""),
+        (_NOTED.replace("Note", "Scope"), "a", ""),
+        (f"{TABLE_START}\n{TABLE_END}\n", "a", ""),
+        ("## Plan\n", "a", ""),
+    ],
+)
+def test_table_note_reads_the_note_column(text: str, letter: str, note: str) -> None:
+    assert table_note(text, letter) == note
+
+
+@pytest.mark.parametrize(
+    ("handoff", "letter"),
+    [
+        ("**Next:** `012b`, because `012c` rests on it.", "b"),
+        ("Next is 12c.", "c"),
+        ("Next: `c`", "c"),
+        ("The next one is [c](subplans/c-step-c.md).", "c"),
+        ("Subplan b is next.", "b"),
+        ("With 012b done, the next is\nc-step-c, which is short.", "c"),
+        # The first list item that has both settles it.
+        ("- The next session reads the Log.\n- Next: 012b\n- Then next: 012c", "b"),
+        # The word and the subplan are in different sentences.
+        ("Stopped before the next release. `b` is done; go on with `c`.", ""),
+        ("`b` is done. Next: `c`.", "c"),
+        ("The next release waits. After it, `c` is next.", "c"),
+        # Not a subplan of this umbrella, or not named as next.
+        ("Next: 012z", ""),
+        ("Next: 013b", ""),
+        ("012b is done.\n\nThe next step is the review.", ""),
+        ("```\nNext: 012b\n```", ""),
+        ("Nothing is left.", ""),
+    ],
+)
+def test_handoff_next_reads_the_subplan_named_as_next(
+    handoff: str, letter: str
+) -> None:
+    subs = [_sub("b"), _sub("c")]
+    text = f"## Log\n\nNext: 012c\n\n## Handoff\n\n{handoff}\n\n## Retrospective\n"
+    assert handoff_next(text, "012", subs) == letter
+
+
+def test_handoff_next_under_a_lettered_plan() -> None:
+    # A lettered sibling plan can hold subplans of its own, made by hand.
+    subs = [_sub("b"), _sub("c")]
+    assert handoff_next("## Handoff\n\nNext: 012ac\n", "012a", subs) == "c"
+    assert handoff_next("## Handoff\n\nNext: 012c, 12ab\n", "012a", subs) == "b"
+    # The number stays in the pattern when it is zero, so "an" is not a letter n.
+    assert handoff_next("## Handoff\n\nNext: an hour\n", "000a", [_sub("n")]) == ""
+    assert handoff_next("## Handoff\n\nNext: 000an\n", "000a", [_sub("n")]) == "n"
+
+
+def test_handoff_next_without_a_handoff_or_subplans() -> None:
+    assert handoff_next("## Log\n\nNext: 012b\n", "012", [_sub("b")]) == ""
+    assert handoff_next("## Handoff\n\nNext: 012b\n", "012", []) == ""
+
+
+def _logged(log: str) -> str:
+    return f"## Plan\n\n- Deferred: not in the Log\n\n## Log\n\n{log}\n## Handoff\n"
+
+
+@pytest.mark.parametrize(
+    ("log", "items"),
+    [
+        (
+            "- **2026-07-01T09:00:00-07:00** — Built it.\n"
+            "  - What was done: the lexer.\n"
+            "  - Deferred: the cache, to c\n"
+            "    - and its tests\n\n"
+            "      in full\n"
+            "  - Dead ends: regexes\n"
+            "  - **Not verified:** Windows,\n"
+            "  or a wrapped line.\n"
+            "- **2026-07-02T09:00:00-07:00** — More.\n"
+            "  - surprises, left alone: a typo\n",
+            [
+                "- Deferred: the cache, to c\n  - and its tests\n\n    in full",
+                "- **Not verified:** Windows,\nor a wrapped line.",
+                "- surprises, left alone: a typo",
+            ],
+        ),
+        # A heading of its own, up to the next one of its level.
+        (
+            "### Gaps\n\nThe parser.\n\n#### Detail\n\n- one\n\n### Notes\n\nText.\n",
+            ["### Gaps\n\nThe parser.\n\n#### Detail\n\n- one"],
+        ),
+        # An item ends at a heading, whatever its indent.
+        ("- Gaps: one\n### Next\n", ["- Gaps: one"]),
+        # An entry of one line, with what nests under it.
+        (
+            "- **x** — Not verified: macOS\n  - or BSD\n- **y** — Gaps: none\n"
+            "- **z** — **Gaps:** the parser\n",
+            [
+                "- **x** — Not verified: macOS\n  - or BSD",
+                "- **z** — **Gaps:** the parser",
+            ],
+        ),
+        # A heading inside a note, which `log` indents with it.
+        (
+            "- **x** — Built.\n  ### Gaps\n\n  The parser.\n  - one\n"
+            "  ### Done\n  All.\n"
+            "- **y** — More.\n  #### Deferred\n  The cache.\n- **z** — Last.\n",
+            ["### Gaps\n\nThe parser.\n- one", "#### Deferred\nThe cache."],
+        ),
+        # A sentence that only starts with one of the words.
+        ("- **x** — Surprises aside, it was quick: a day.\n", []),
+        # Said to be none, or not one of the headings.
+        ("- Gaps: none.\n- Deferred: nothing\n- **Surprises**\n", []),
+        ("- Gapsy: x\n- The gaps: y\n- Done. Not verified: z\n", []),
+        ("```\n- Gaps: an example\n```\n", []),
+        ("- Gaps:\n  - none of the errors are tested\n", None),
+    ],
+)
+def test_open_items_reads_the_suggested_headings(
+    log: str, items: list[str] | None
+) -> None:
+    expected = (
+        ["- Gaps:\n  - none of the errors are tested"] if items is None else items
+    )
+    assert open_items(_logged(log)) == expected
+
+
+def test_open_items_without_a_log() -> None:
+    assert open_items("## Plan\n\n- Gaps: one\n") == []

@@ -99,7 +99,8 @@ they have. `{cli} block {NNN}` sets it, on the plan's feature branch once it has
 from `implemented`, which waits on a person to accept finished work;
 `blocked` waits for something the work itself needs. It is an open state like `active`, so `concluded` stays empty and nothing closes over
 it. It is distinct from `draft` (not started) and `inactive` (set aside). Say what it waits on:
-in the plan's Handoff section, or for a nested subplan in the Note column of the umbrella's table.
+in the plan's Handoff section, or for a nested subplan in the Note column of the umbrella's table
+(the question's number, when it waits on one).
 Use `inactive` for a plan that is parked or set aside without being implemented — considered
 and deliberately shelved (e.g., it resolved to a one-line caveat, or describes a feature since
 removed upstream) — but not formally closed and **may be revisited**. An `inactive` plan keeps
@@ -176,6 +177,22 @@ The test of a Handoff section is that a fresh session can start from "continue p
 nothing else. A pick-up prompt that has to restate the state is a sign the section is missing
 something.
 
+**An umbrella's Handoff names the next step, not the statuses.** The generated subplan table
+holds each subplan's status, and a copy of it in the Handoff goes stale at the next change. The
+Handoff points to the table and holds what the table cannot: the next subplan and why, on a
+line such as ``**Next:** `012d`, because ...``, the open questions, and what is not verified.
+Bring it current at each subplan's end; `{cli} subplans {NNN} --finish <letter>` prints a
+reminder when it still names the subplan just finished as the next one.
+
+**A question that stops a subplan blocks it.** When a question must be answered before a
+subplan starts, set the subplan `blocked` in the same edit that writes the question, and put
+the question's number in the Note column of its row. `{cli} subplans {NNN} --start <letter>`
+refuses a `blocked` subplan and prints the Note. A question that only the Handoff records
+stops nothing.
+
+`{cli} handoff {NNN}` commits a rewritten Handoff, and refuses when the plan file changed
+anywhere outside the section. A rewrite made beside other changes needs no commit of its own.
+
 ## Length
 
 Keep a plan under ~500 lines. Past that it gets hard to review and the
@@ -214,8 +231,9 @@ by hand when made by mistake.
 
 - **The subplan's frontmatter is the status of record** (`status`, `branch`, with `pr`,
   `needs`, and `moved_to` optional), and the umbrella's table is generated from it:
-  `{cli} subplans <NNN> --set <letter>=<status>` changes one and regenerates the other in
-  the same step, and `{cli} subplans <NNN>` checks the two. The table's Note column stays
+  `{cli} subplans <NNN> --start <letter>` and `--finish <letter>` take one through its work,
+  `--set <letter>=<status>` makes every other status change, and `{cli} subplans <NNN>`
+  checks the two. Each regenerates the table in the same step. The table's Note column stays
   hand-written. A subplan has no `id`, so it is outside the index and `validate`
   (`validate --subplans` opts in).
 - **Letters are fixed once assigned** and follow creation order; **an empty `branch` means
@@ -223,7 +241,8 @@ by hand when made by mistake.
   effort is.
 - **An umbrella does not close over an unfinished subplan.** `{cli} subplans <NNN>
   --require-closed` and `{cli} retire <NNN>` refuse while one is `draft`, `active`,
-  `implemented`, or `blocked`. A step carried to a follow-up plan closes as `retired` with
+  `implemented`, or `blocked`. `{cli} implemented <NNN>` only warns about one that is `draft`,
+  `active`, or `blocked`. A step carried to a follow-up plan closes as `retired` with
   `moved_to` (`{cli} retire <NNN><letter> --into <NNN>`); one partly done closes as `done`
   with what moved named in the Note column.
 
@@ -305,7 +324,7 @@ The guard covers adding a plan, and activating a `draft`, `blocked`, or `inactiv
 nested subplan added under an `active` umbrella is not guarded: it commits on the current
 branch, where the umbrella's work is, and it is marked `active` there too. Returning a plan from
 `implemented` is not guarded, nor is returning a blocked plan on the branch it records after
-an earlier activation, and `{cli} set-pr`, `{cli} implemented`, `{cli} log`,
+an earlier activation, and `{cli} set-pr`, `{cli} implemented`, `{cli} log`, `{cli} handoff`,
 `{cli} block`, `{cli} conclude`, and `{cli} retire` commit where they are run: the work is on its
 feature branch, and a plan is retired wherever the decision is made. `conclude` checks instead that
 HEAD is on the plan's recorded branch, since the date it records is that branch's.
@@ -314,7 +333,7 @@ HEAD is on the plan's recorded branch, since the date it records is that branch'
 
 `plan [<verb>]: {NNN} - <slug>` — the slug, not the title. That is what `{cli} add`,
 `{cli} finalize`, `{cli} activate`, `{cli} set-pr`, `{cli} implemented`, `{cli} log`,
-`{cli} block`, `{cli} conclude` (`plan [close]`), and `{cli} retire` write. A slug is fixed by the
+`{cli} handoff`, `{cli} block`, `{cli} conclude` (`plan [close]`), and `{cli} retire` write. A slug is fixed by the
 directory name; a title can be reworded, so a title-derived subject drifts from the plan it names.
 A nested subplan's commits name it `{NNN}<letter> - <step>`.
 
@@ -323,10 +342,12 @@ the entry. A `finalize` that numbers more than one plan writes the range and the
 `plan [add]: {NNN}-{MMM} (<n> plans)`. `review --commit` writes the count alone,
 `plan [review]: <n> plans`.
 
-A command that commits writes its own subject. Two steps leave the commit to the session, and
+A command that commits writes its own subject: `subplans --start` writes
+`plan [activate]: {NNN}<letter> - <step>`, and `subplans --finish --commit` writes
+`plan [log]: {NNN}<letter> - <step>`. Two steps leave the commit to the session, and
 the skill that describes each gives the subject to write: `add --no-commit` followed by the
-body (`plan [add]: {NNN} - <slug>`), and a nested subplan marked `active` with
-`subplans --set` (`plan [activate]: {NNN}<letter> - <step>`). The same holds for a commit the
+body (`plan [add]: {NNN} - <slug>`), and a nested subplan set to `blocked` with
+`subplans --set` (`plan [block]: {NNN}<letter> - <step>`). The same holds for a commit the
 tool attempted and git refused, where its error names the subject. Do not write a plan subject
 anywhere else, and do not imitate the form in other commits.
 

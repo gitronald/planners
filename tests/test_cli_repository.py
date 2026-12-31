@@ -24,6 +24,7 @@ GUARDED = {
     "conclude": ["conclude", "001"],
     "finalize": ["finalize"],
     "finish": ["finish", "001"],
+    "handoff": ["handoff", "001"],
     "implemented": ["implemented", "001"],
     "install": ["install"],
     "log": ["log", "001", "a note"],

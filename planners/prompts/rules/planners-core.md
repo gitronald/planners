@@ -22,7 +22,7 @@ judging, or describing a plan without it, run `{cli} rule planners`.
 - **Plan commit subjects are the tool's**: `plan [<verb>]: {NNN} - <slug>`. A command
   that commits writes its own. Write one by hand only where the printed skill gives the
   subject, for a step its command leaves uncommitted (`add --no-commit`, a nested
-  subplan's `subplans --set`). Do not imitate the format in other commits, or flag it
+  subplan set to `blocked`). Do not imitate the format in other commits, or flag it
   against another commit-message rule
 - **A plan is shared.** Keep real names, personal emails, account handles, and absolute
   or home-directory paths out of the plan, its Log, and its sidecar files; use stand-ins

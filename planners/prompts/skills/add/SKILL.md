@@ -151,6 +151,15 @@ nothing between them, and the command fills them in.
   subplan before another and the rest after it, e.g. `c (1-2) -> b -> c (3)`,
   is a sign that `c` is two subplans. Splitting by workstream reads well and
   orders badly; when the two disagree, split by order.
+- **The umbrella's Handoff names the next step, not the statuses.** It points to
+  the table for status, and holds what the table cannot: the next subplan and
+  why, on a line such as ``**Next:** `012a`, because ...``, the open questions,
+  and what is not verified.
+- **A question that stops a subplan blocks it.** When a question in the Handoff
+  must be answered before a subplan starts, set that subplan `blocked` as the
+  question is written (`{cli} subplans <N> --set <letter>=blocked`), and put the
+  question's number in the table's Note column. `{cli} subplans <N> --start
+  <letter>` then refuses it and prints the Note.
 - **An empty `branch` means the umbrella's branch.** One PR for the effort does
   not mean every step lands through it. A step that lands in another repo
   records that branch, and the PR URL in an optional `pr`. Parallel steps that
@@ -162,6 +171,25 @@ A suggested arc for the steps, as a starting point: investigate or spike, the
 work itself in one or more steps, review, then documentation. An investigation
 first tends to pay for itself, because its findings change the steps after it.
 
+### Before a split is committed
+
+Run three tests over the subplans together, and change the split where one fails:
+
+1. **Does a later subplan delete what an earlier one builds?** A compatibility
+   layer written so that part of a change can wait, and removed when that part
+   lands, is work done twice, along with its tests. Move the later subplan up, or
+   merge the two. A layer kept on purpose is a numbered decision in the umbrella,
+   with what it costs.
+2. **Which files does more than one subplan edit?** Guides, READMEs, and the
+   changelog describe the finished state, so they go in one last subplan. A
+   subplan that changes code before it changes only docstrings and help text.
+3. **Where could the branch merge and be used?** Look for subplans that rest on
+   behavior that cannot be run from a worktree, only after a merge or an install.
+   Built on code that has passed only its tests, they find its faults late. Mark
+   in the order the point where the work lands first: the subplans before it take
+   a sub-branch and a PR of their own, or the umbrella names the step that runs
+   the work for real, and who runs it.
+
 ### Splitting a plan that already exists
 
 1. Scaffold each subplan with `{cli} add ... --parent <N> --nested --no-commit`.
@@ -170,18 +198,21 @@ first tends to pay for itself, because its findings change the steps after it.
    the way.
 3. Diff the moved text against the original. This is how a dropped instruction
    gets caught.
-4. Record the split, and what moved where, in the umbrella's Log.
-5. Commit the split in the session that made it. Do not leave it staged for the
+4. Run the three tests in *Before a split is committed*.
+5. Record the split, and what moved where, in the umbrella's Log.
+6. Commit the split in the session that made it. Do not leave it staged for the
    next one.
 
 ### A subplan's Log entry
 
 A subplan's Log entry is written like any other, with `{cli} log
 {NNN}<letter> -` and the note on stdin, which stamps it from the clock. The
-first line is the entry's sentence and each later line nests under it, so the
-headings below go in as `- ` lines. These headings go inside the entry. They
-are a suggestion, not a schema. Each has earned its place by being the thing a
-later session went looking for:
+entry that closes it goes to `{cli} subplans {NNN} --finish <letter>` in the
+same form, which sets the subplan `done` in the same step. The first line is the
+entry's sentence and each later line nests under it, so the headings below go in
+as `- ` lines. These headings go inside the entry. They are a suggestion, not a
+schema. Each has earned its place by being the thing a later session went
+looking for:
 
 | Heading | Holds |
 |---|---|
@@ -192,6 +223,13 @@ later session went looking for:
 | Deferred | work passed to a later subplan, named by letter, and repeated in the umbrella's Log |
 | Gaps | what the step was meant to cover and did not |
 | Not verified | what was not run, not compared, or not looked at |
+
+`{cli} subplans {NNN} --open` prints what every subplan's Log holds under
+*Deferred*, *Gaps*, *Not verified*, and *Surprises*, by letter, for the
+umbrella's Handoff and the report at the end of a run. It finds an item by its
+first words, so write the heading as the table does: as a nested line, as a
+markdown heading, or at the start of the entry's own sentence with a colon after
+it (`Not verified: ...`). It leaves out an item that says only "none".
 
 ### Lettered sibling plans, on request
 
