@@ -19,7 +19,9 @@ A repo that keeps data outside git reaches it through a gitignored symlink, and
 the gap: its worktree setup lists each top-level symlink the main checkout has
 and the worktree lacks, as a note, and makes none. The session then has to
 remember to make the link, and a run that forgets fails at its first read, some
-way into the work.
+way into the work. A tool that creates its output folder does worse: it makes a
+real folder where the link should be, and what it writes never reaches the
+synced one.
 
 When the repo has recorded its symlinks, make them during setup, so a worktree
 from `planners start` is ready to read its data.
@@ -54,21 +56,27 @@ behaviour, unchanged.
 In the default setup, after the environment sync, when the worktree has a
 `.symlinks.toml`:
 
-1. Run the command that reads it, from the worktree:
-   `uv run repotemplates symlink create` when the worktree has a `uv.lock`
-   that names `repotemplates`, and `repotemplates symlink create` from `PATH`
-   otherwise
+1. Run `uvx repotemplates symlink create --json` from the worktree. `uvx` uses
+   the installed `repotemplates` when there is one and fetches it otherwise, so
+   the repo does not need it as a dependency
 2. On success, report `made the recorded symlinks` among the steps that ran
-3. On failure, or when the command is not found, do not stop the run. Add a
-   note with the command to run by hand and the last line of what it printed.
+3. On failure, on a timeout, or when `uvx` is not found, do not stop the run.
+   Add a note with the command to run by hand (without `--json`) and, for each
+   link that is not `ok`, its state and detail from the JSON. The last printed
+   line is not enough: with two links it can describe the one that worked. The
+   command also exits 1 when it made a link whose mount is down or whose folder
+   is empty, so the note gives the state and does not call that link missing.
    A dropped mount or a first-time question about where a drive is mounted is
    the user's to answer, and the branch and its PR are still worth having
-4. Drop the "is a symlink in the main checkout and not in the worktree" note
-   for a name the record covers and the command made. Keep it for a top-level
-   link the record does not name
+4. Look for missing links after the command has run, not before. A link it made
+   then gets no "is a symlink in the main checkout and not in the worktree"
+   note, and a top-level link the record does not name still does
 
 The command is run non-interactively (stdin closed), so a link that needs an
-answer fails into the note in step 3 and does not hang an unattended run.
+answer fails into the note in step 3 and does not hang an unattended run. It
+also gets a 60-second limit: the command reads through the link, and a read from
+a stalled mount can hang with nothing to answer. A healthy run takes under a
+second.
 
 ### Decisions to settle before building
 
@@ -98,20 +106,22 @@ answer fails into the note in step 3 and does not hang an unattended run.
 ### Order
 
 1. Settle the three decisions
-2. `set_up_worktree`: detect the record, pick the command, run it with stdin
-   closed, and fold the result into the step's output and notes
+2. `set_up_worktree`: detect the record, run the command with stdin closed and
+   a time limit, and fold the result into the step's output and notes
 3. Tests in `tests/test_cli_start.py`, with a stand-in executable on `PATH`:
    the record absent (unchanged), present and the command succeeds, present
-   and the command fails (the run goes on, with the note), present and the
-   command missing, present with a hook (the hook runs, the command does not),
+   and the command fails (the run goes on, with the note), present with two
+   links of which one fails (the note names that one), present and the command
+   times out, present and `uvx` missing, present with a hook (the hook runs, the command does not),
    and a re-run after the setup marker exists (nothing runs again)
 4. The `implement` skill's worktree section and the rule's Worktrees text name
    the new step, and the changelog records it
 
 ### Risks
 
-- **An unattended run that waits on a question.** Closed stdin is the guard,
-  and the test for a failing command covers it
+- **An unattended run that waits.** Closed stdin guards against a question and
+  the time limit against a stalled mount. The tests for a failing command and
+  for a timeout cover them
 - **A wrong link that looks right.** Planners does not judge the link. The
   command's own check does, from what the record says must exist through it,
   and its failure reaches the user as the note
