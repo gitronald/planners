@@ -355,8 +355,9 @@ def _resolve_plan(plans_dir: Path, ref: str) -> Path:
         number, letter = found.label[:-1], found.label[-1]
         _err(
             f"{found.label} is a nested subplan of plan {number}, not a plan of "
-            f"its own; set its status with `planners subplans {number} --set "
-            f"{letter}=<status>`."
+            f"its own. `planners subplans {number} --start {letter}` and `--finish "
+            f"{letter}` take it through its work, and `--set {letter}=<status>` makes "
+            "any other change of status."
         )
         raise typer.Exit(1)
     return found.plan
@@ -2952,7 +2953,7 @@ def conclude(
     ``--no-pr`` is the close that merges locally: ``pr`` is ``null`` even when a
     PR was opened and then closed unmerged.
 
-    Refuses a nested subplan (``subplans --set <letter>=done`` closes one), a
+    Refuses a nested subplan (``subplans --finish <letter>`` closes one), a
     plan that is not ``active`` or ``implemented``, an umbrella with unfinished
     subplans, and, when committing, a HEAD off the plan's recorded branch.
     """

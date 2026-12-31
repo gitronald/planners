@@ -212,7 +212,9 @@ def test_activate_points_a_nested_reference_at_subplans(
     nested = runner.invoke(app, ["activate", "012d", "--no-commit"])
     assert nested.exit_code == 1
     assert "012d is a nested subplan of plan 012" in nested.output
-    assert "planners subplans 012 --set d=<status>" in nested.output
+    assert "planners subplans 012 --start d" in nested.output
+    assert "--finish d" in nested.output
+    assert "--set d=<status>" in nested.output
 
     missing = runner.invoke(app, ["activate", "012e", "--no-commit"])
     assert missing.exit_code == 1
