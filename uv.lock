@@ -342,7 +342,7 @@ wheels = [
 
 [[package]]
 name = "planners"
-version = "0.22.1a0"
+version = "0.22.1"
 source = { editable = "." }
 dependencies = [
     { name = "pkgskills" },
