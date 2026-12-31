@@ -152,6 +152,11 @@ them ends in a note.
     - Checks at `e5ad5b5`: 1095 tests passed, run in parallel parts; the combined coverage is above the floor, with `links.py` at 100%. ruff, pyrefly, and `planners validate` pass.
     - Run once for real, with the installed `repotemplates` 0.22.2 in a scratch repo: one symlink made and one drive not found, then a record with only the first. Not run against a stalled mount: the limit was tested with a command that sleeps.
 - **2026-12-30T18:07:36-08:00** — Implemented: 5 commits ahead of `dev`.
+- **2026-12-30T18:13:15-08:00** — Reviewed PR #96 at medium level and posted the review there.
+  - Review follow-up: 6 findings, all fixed, none skipped.
+  - Fixed with tests: a crash on Python 3.11 to 3.13 when a recorded symlink's folder cannot be read, a note that quoted the border of an error box, a step that read as skipped after symlinks were made, and exit 0 taken as proof that symlinks were made.
+  - Fixed in wording: which symlinks get the missing-symlink note, and that the whole process group is killed on POSIX only.
+  - Checks at `7e388b3`: 1100 tests passed on Python 3.14, run in parallel parts with `links.py` at 100% coverage, and the setup and subprocess tests on 3.11. ruff, pyrefly, and `planners validate` pass.
 
 ## Handoff
 
