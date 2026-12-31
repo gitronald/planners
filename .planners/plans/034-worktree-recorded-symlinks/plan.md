@@ -1,8 +1,8 @@
 ---
 id: 34
 slug: worktree-recorded-symlinks
-status: draft
-branch:
+status: active
+branch: feature/034-worktree-recorded-symlinks
 created: 2026-12-08T10:55:18-08:00
 concluded:
 pr:
@@ -136,3 +136,11 @@ them ends in a note.
   and its failure reaches the user as the note
 - **Setup that takes longer.** One more process per new worktree, and only in
   a repo with the record
+
+## Log
+
+- **2026-12-30T18:04:18-08:00** — Activated.
+  - Branch: `feature/034-worktree-recorded-symlinks`
+  - Base: `dev` at `33d735d`
+  - Worktree: `.worktrees/034-worktree-recorded-symlinks`
+  - PR: pending
