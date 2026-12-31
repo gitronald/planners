@@ -6,7 +6,7 @@ import pytest
 from typer.testing import CliRunner
 
 from planners.cli import app
-from tests.helpers import commit_all, git, git_out, init_git
+from tests.helpers import commit_all, git, git_out, init_git, write_script
 
 runner = CliRunner()
 
@@ -116,6 +116,31 @@ def test_handoff_refuses_a_plan_that_is_not_committed(
     result = runner.invoke(app, ["handoff", "005"])
     assert result.exit_code == 1
     assert f"{_REL} is not committed yet" in result.output
+
+
+def test_handoff_again_commits_after_a_hook_rejected_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan = _repo(tmp_path)
+    changed = _PLAN.replace("Old state.", "New state.")
+    plan.write_text(changed, encoding="utf-8")
+    hook = tmp_path / ".git" / "hooks" / "pre-commit"
+    hook.parent.mkdir(exist_ok=True)
+    write_script(hook, "exit 1\n")
+    monkeypatch.chdir(tmp_path)
+    rejected = runner.invoke(app, ["handoff", "005"])
+    assert rejected.exit_code == 1
+    assert "then run the same command again" in rejected.output
+    assert "--no-commit" not in rejected.output
+    assert "committed the Handoff" not in rejected.output
+    assert _subject(tmp_path) == "initial commit"
+    assert plan.read_text(encoding="utf-8") == changed
+
+    hook.unlink()
+    retried = runner.invoke(app, ["handoff", "005"])
+    assert retried.exit_code == 0, retried.output
+    assert _subject(tmp_path) == "plan [handoff]: 005 - parser"
+    assert git_out(tmp_path, "status", "--porcelain") == ""
 
 
 def test_handoff_points_a_nested_subplan_at_its_umbrella(

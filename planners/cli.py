@@ -509,7 +509,7 @@ def _statuses(values: list[str] | None) -> tuple[Status, ...]:
         raise typer.Exit(1) from None
 
 
-def _git(root: Path, args: list[str]) -> None:
+def _git(root: Path, args: list[str], *, rerun: bool = False) -> None:
     """Run a git command in ``root``, with arguments as a list (never shell=True).
 
     ``root`` is explicit rather than inherited from the process directory, and
@@ -528,12 +528,16 @@ def _git(root: Path, args: list[str]) -> None:
     missing directory raises the *same* ``FileNotFoundError`` as a missing git
     binary. ``root.is_dir()`` separates the two, so the message names the real
     cause instead of sending the user to install a git they already have.
+
+    ``rerun`` is for a command that has no ``--no-commit`` and finishes a failed
+    commit when it is run again, so the message says that in its place.
     """
     try:
         result = proc.run(root, ["git", *args])
     except FileNotFoundError:
         if root.is_dir():
-            _err("git not found on PATH; install git or re-run with --no-commit.")
+            instead = "" if rerun else " or re-run with --no-commit"
+            _err(f"git not found on PATH; install git{instead}.")
         else:
             _err(f"cannot run git: {root} is no longer a directory.")
         raise typer.Exit(1) from None
@@ -542,22 +546,27 @@ def _git(root: Path, args: list[str]) -> None:
         raise typer.Exit(1) from None
     if result.returncode != 0:
         joined = " ".join(args)
-        _err(
-            f"`git {joined}` failed (exit {result.returncode}); "
-            "the plan file was written — commit it manually or use --no-commit."
+        then = (
+            "the change is still in the plan files. Fix what stopped the commit, "
+            "then run the same command again."
+            if rerun
+            else "the plan file was written — commit it manually or use --no-commit."
         )
+        _err(f"`git {joined}` failed (exit {result.returncode}); {then}")
         raise typer.Exit(1)
 
 
-def _commit(root: Path, message: str, paths: Sequence[Path]) -> None:
+def _commit(
+    root: Path, message: str, paths: Sequence[Path], *, rerun: bool = False
+) -> None:
     """Stage ``paths`` (under ``root``) and commit them, and only them.
 
     The pathspec keeps anything else the user had already staged out of the
-    plan's commit; it stays staged, as it was.
+    plan's commit; it stays staged, as it was. ``rerun`` is :func:`_git`'s.
     """
     specs = [str(path.relative_to(root)) for path in paths]
-    _git(root, ["add", *specs])
-    _git(root, ["commit", "-m", message, "--", *specs])
+    _git(root, ["add", *specs], rerun=rerun)
+    _git(root, ["commit", "-m", message, "--", *specs], rerun=rerun)
 
 
 def _guard_base_branch(
@@ -2884,7 +2893,7 @@ def handoff(
         raise typer.Exit(1)
 
     paths = [plan, *_index_repair(root)]
-    _commit(root, f"plan [handoff]: {label} - {meta.slug}", paths)
+    _commit(root, f"plan [handoff]: {label} - {meta.slug}", paths, rerun=True)
     typer.echo(f"committed the Handoff of plan {label}")
 
 
@@ -3186,6 +3195,7 @@ def _start_subplan(root: Path, plan: Path, letter: str) -> None:
         root,
         f"plan [activate]: {label} - {sub.step}",
         [path, plan, *_index_repair(root)],
+        rerun=True,
     )
 
 
@@ -3230,7 +3240,7 @@ def _finish_subplan(
 
     if commit:
         paths = [path, plan, *_index_repair(root)]
-        _commit(root, f"plan [log]: {label} - {sub.step}", paths)
+        _commit(root, f"plan [log]: {label} - {sub.step}", paths, rerun=True)
     else:
         specs = shlex.join(str(_shown(changed, root)) for changed in (path, plan))
         typer.echo(f"commit them with the work: git add {specs}")

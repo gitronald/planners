@@ -456,6 +456,22 @@ def test_finish_reminds_when_the_handoff_names_the_subplan_as_next(
 # --- both
 
 
+@pytest.mark.parametrize(
+    "args", [["--start", "b"], ["--finish", "c", "--commit"]], ids=["start", "finish"]
+)
+def test_a_rejected_commit_says_to_run_the_command_again(
+    args: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Neither has a --no-commit to suggest.
+    _repo(tmp_path, {"b-build": "draft", "c-doc": "active"})
+    _reject_commits(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["subplans", "012", *args], input="Done.\n")
+    assert result.exit_code == 1
+    assert "then run the same command again" in result.output
+    assert "--no-commit" not in result.output
+
+
 @pytest.mark.parametrize("option", ["--start", "--finish"])
 def test_start_and_finish_refuse_a_letter_they_cannot_read(
     option: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
