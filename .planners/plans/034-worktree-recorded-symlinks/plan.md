@@ -151,3 +151,11 @@ them ends in a note.
     - A recorded symlink the note already covers gets no second "is a symlink in the main checkout" note.
     - Checks at `e5ad5b5`: 1095 tests passed, run in parallel parts; the combined coverage is above the floor, with `links.py` at 100%. ruff, pyrefly, and `planners validate` pass.
     - Run once for real, with the installed `repotemplates` 0.22.2 in a scratch repo: one symlink made and one drive not found, then a record with only the first. Not run against a stalled mount: the limit was tested with a command that sleeps.
+
+## Handoff
+
+- **State:** built and pushed; the PR awaits review
+- **At the close:** `.claude/CLAUDE.md` is untracked in this repo, so its package
+  tree gets the `links.py` line by hand in the main checkout
+- **After a release:** `planners install`, since the rule and the `implement` skill
+  changed
