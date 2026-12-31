@@ -145,3 +145,9 @@ them ends in a note.
   - Worktree: `.worktrees/034-worktree-recorded-symlinks`
   - PR: pending
 - **2026-12-30T18:07:24-08:00** — PR opened: https://github.com/gitronald/planners/pull/96
+- **2026-12-30T18:07:34-08:00** — Built as planned. `planners/links.py` runs `uvx repotemplates symlink create --json` in the new worktree, and `proc.run_bounded` closes stdin and enforces the 60-second limit.
+    - The command runs in a process group of its own, which is killed whole at the limit: `uvx` runs the tool as a child, which would otherwise outlive it.
+    - A symlink that was made and failed its check (a dropped mount) is told apart from one that was not made by looking in the worktree, not by a list of the tool's state names.
+    - A recorded symlink the note already covers gets no second "is a symlink in the main checkout" note.
+    - Checks at `e5ad5b5`: 1095 tests passed, run in parallel parts; the combined coverage is above the floor, with `links.py` at 100%. ruff, pyrefly, and `planners validate` pass.
+    - Run once for real, with the installed `repotemplates` 0.22.2 in a scratch repo: one symlink made and one drive not found, then a record with only the first. Not run against a stalled mount: the limit was tested with a command that sleeps.
