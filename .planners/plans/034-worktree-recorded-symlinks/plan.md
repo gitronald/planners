@@ -1,7 +1,7 @@
 ---
 id: 34
 slug: worktree-recorded-symlinks
-status: active
+status: implemented
 branch: feature/034-worktree-recorded-symlinks
 created: 2026-12-08T10:55:18-08:00
 concluded:
@@ -151,6 +151,7 @@ them ends in a note.
     - A recorded symlink the note already covers gets no second "is a symlink in the main checkout" note.
     - Checks at `e5ad5b5`: 1095 tests passed, run in parallel parts; the combined coverage is above the floor, with `links.py` at 100%. ruff, pyrefly, and `planners validate` pass.
     - Run once for real, with the installed `repotemplates` 0.22.2 in a scratch repo: one symlink made and one drive not found, then a record with only the first. Not run against a stalled mount: the limit was tested with a command that sleeps.
+- **2026-12-30T18:07:36-08:00** — Implemented: 5 commits ahead of `dev`.
 
 ## Handoff
 
