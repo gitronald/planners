@@ -5,7 +5,7 @@ status: active
 branch: feature/034-worktree-recorded-symlinks
 created: 2026-12-08T10:55:18-08:00
 concluded:
-pr:
+pr: https://github.com/gitronald/planners/pull/96
 ---
 
 # Make a repo's recorded symlinks in a new worktree
@@ -144,3 +144,4 @@ them ends in a note.
   - Base: `dev` at `33d735d`
   - Worktree: `.worktrees/034-worktree-recorded-symlinks`
   - PR: pending
+- **2026-12-30T18:07:24-08:00** — PR opened: https://github.com/gitronald/planners/pull/96
