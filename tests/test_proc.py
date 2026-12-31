@@ -8,6 +8,7 @@ consequences — detection describing the right repo, and ``add`` committing int
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -93,6 +94,37 @@ def test_run_propagates_a_missing_binary(tmp_path: Path) -> None:
     """A missing tool raises, so each caller can translate it into its own idiom."""
     with pytest.raises(FileNotFoundError):
         proc.run(tmp_path, ["planners-not-a-real-binary"], capture_output=True)
+
+
+def test_run_bounded_closes_stdin_and_captures(tmp_path: Path) -> None:
+    result = proc.run_bounded(
+        tmp_path, ["sh", "-c", "read answer; echo got:$answer; echo why >&2; exit 3"], 5
+    )
+
+    assert (result.returncode, result.stdout, result.stderr) == (3, "got:\n", "why\n")
+
+
+def test_run_bounded_kills_what_the_command_started(tmp_path: Path) -> None:
+    """A launcher's child is killed with it, or it would outlive the time limit."""
+    script = "sleep 60 & echo $! > child; wait"
+    with pytest.raises(subprocess.TimeoutExpired):
+        proc.run_bounded(tmp_path, ["sh", "-c", script], 0.5)
+
+    child = int((tmp_path / "child").read_text(encoding="utf-8"))
+    # Orphaned and killed, it is gone once init collects it.
+    for _ in range(100):
+        state = subprocess.run(
+            ["ps", "-o", "stat=", "-p", str(child)], capture_output=True, text=True
+        ).stdout.strip()
+        if not state or state.startswith("Z"):
+            return
+        time.sleep(0.05)
+    pytest.fail(f"the child is still running: {state}")
+
+
+def test_run_bounded_propagates_a_missing_binary(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        proc.run_bounded(tmp_path, ["planners-not-a-real-binary"], 5)
 
 
 def test_worktrees_lists_the_main_checkout_first(tmp_path: Path) -> None:

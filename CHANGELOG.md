@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `planners start` makes the symlinks a repo records in `.symlinks.toml` in the new
+  worktree, by running `uvx repotemplates symlink create`. `uvx` fetches `repotemplates`
+  when it is not installed. A symlink that cannot be made or read, or a command that takes
+  over 60 seconds, ends in a note with the command to run, and the run goes on. A repo with
+  no `.symlinks.toml`, or with a `.planners/hooks/post-worktree`, is set up as before.
 - `planners subplans <NNN> --start <letter>` sets a nested subplan `active`, regenerates
   the umbrella's table, and commits `plan [activate]: {NNN}<letter> - <step>`, which a
   session used to write by hand. It refuses a `blocked` subplan, printing the table's

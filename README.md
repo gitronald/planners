@@ -135,6 +135,12 @@ planners permissions --level assist      # print an automation-level permission 
 > `permissions`, and `--help` run anywhere, and `index`, `list`, `base`, and `remote` check
 > the path they are given.
 
+> **`start` can run another tool.** In a repo with a committed `.symlinks.toml` and no
+> `.planners/hooks/post-worktree`, it makes the recorded symlinks in the new worktree with
+> `uvx repotemplates symlink create`, and `uvx` fetches
+> [repotemplates](https://github.com/gitronald/repotemplates) when it is not installed.
+> It is not a dependency of planners, and a failure ends in a note, not a stop.
+
 > **Plan commits land on the mainline.** `add`, `finalize`, and `activate` refuse to commit when `HEAD` is off it,
 > so a plan is recorded on the mainline even if the feature branch never merges. The accepted set is
 > `dev` (when that branch exists) plus the repo's default branch — `planners base --all` prints it.

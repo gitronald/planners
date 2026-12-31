@@ -1,11 +1,11 @@
 ---
 id: 34
 slug: worktree-recorded-symlinks
-status: active
+status: done
 branch: feature/034-worktree-recorded-symlinks
 created: 2026-12-08T10:55:18-08:00
-concluded:
-pr:
+concluded: 2026-12-30T18:13:03-08:00
+pr: https://github.com/gitronald/planners/pull/96
 ---
 
 # Make a repo's recorded symlinks in a new worktree
@@ -144,3 +144,41 @@ them ends in a note.
   - Base: `dev` at `33d735d`
   - Worktree: `.worktrees/034-worktree-recorded-symlinks`
   - PR: pending
+- **2026-12-30T18:07:24-08:00** — PR opened: https://github.com/gitronald/planners/pull/96
+- **2026-12-30T18:07:34-08:00** — Built as planned. `planners/links.py` runs `uvx repotemplates symlink create --json` in the new worktree, and `proc.run_bounded` closes stdin and enforces the 60-second limit.
+    - The command runs in a process group of its own, which is killed whole at the limit: `uvx` runs the tool as a child, which would otherwise outlive it.
+    - A symlink that was made and failed its check (a dropped mount) is told apart from one that was not made by looking in the worktree, not by a list of the tool's state names.
+    - A recorded symlink the note already covers gets no second "is a symlink in the main checkout" note.
+    - Checks at `e5ad5b5`: 1095 tests passed, run in parallel parts; the combined coverage is above the floor, with `links.py` at 100%. ruff, pyrefly, and `planners validate` pass.
+    - Run once for real, with the installed `repotemplates` 0.22.2 in a scratch repo: one symlink made and one drive not found, then a record with only the first. Not run against a stalled mount: the limit was tested with a command that sleeps.
+- **2026-12-30T18:07:36-08:00** — Implemented: 5 commits ahead of `dev`.
+- **2026-12-30T18:13:15-08:00** — Reviewed PR #96 at medium level and posted the review there.
+  - Review follow-up: 6 findings, all fixed, none skipped.
+  - Fixed with tests: a crash on Python 3.11 to 3.13 when a recorded symlink's folder cannot be read, a note that quoted the border of an error box, a step that read as skipped after symlinks were made, and exit 0 taken as proof that symlinks were made.
+  - Fixed in wording: which symlinks get the missing-symlink note, and that the whole process group is killed on POSIX only.
+  - Checks at `7e388b3`: 1100 tests passed on Python 3.14, run in parallel parts with `links.py` at 100% coverage, and the setup and subprocess tests on 3.11. ruff, pyrefly, and `planners validate` pass.
+
+## Handoff
+
+- **State:** built, reviewed, and ready to merge; no question is open
+- **Done at the close:** the untracked `.claude/CLAUDE.md` in the main checkout has
+  the `links.py` line in its package tree
+- **After a release:** `planners install`, since the rule and the `implement` skill
+  changed
+- **Not verified:** a run against a stalled mount. The limit was tested with a command
+  that sleeps
+
+## Retrospective
+
+- The three decisions held: one file name, one command, and a few JSON fields were
+  enough, and nothing about finding a drive had to move into planners
+- Killing the command at the limit took more than the plan said. `uvx` runs the tool as
+  a child, so the command needed a process group of its own
+- The review's findings were mostly notes that said something untrue: symlinks made
+  that were not, or nothing done when something was. Reading the worktree for what is
+  there was more reliable than inferring it from the exit code
+- The stand-in for `uvx` printed tidy errors, so the tests missed that the real tool
+  ends an error with a box border. Running the real tool's failures early would have
+  shown it
+- `Path.is_symlink` raises for an unreadable folder before Python 3.14 and does not on
+  3.14, so a local run on 3.14 alone cannot catch it

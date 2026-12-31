@@ -52,8 +52,8 @@ puts the work somewhere other than `.worktrees/<NNN>-<slug>`.
 Each step (`base`, `activate`, `ignore`, `push-base`, `branch`, `worktree`,
 `setup`, `push`, `pr`) reads its result first and prints one line, `done`,
 `ran`, `waiting`, or `skipped`, with what it settled. `setup` runs
-`.planners/hooks/post-worktree` when the repo has one, else copies `.claude/`
-and runs `uv sync`.
+`.planners/hooks/post-worktree` when the repo has one, else copies `.claude/`,
+runs `uv sync`, and makes the symlinks a committed `.symlinks.toml` records.
 
 **After any interruption, run it again.** The output is the resume record, so a lost
 VM, a refused command, or a context reset costs one re-run. Do not edit the
@@ -95,11 +95,21 @@ frontmatter, run `{cli} index`, or redo a step by hand.
 **Read the `note:` lines under `setup`.** A worktree has the tracked files and nothing
 else, and the rest is per-repo knowledge, so `start` reports what it does not guess: a
 dependency on a relative path (`path = "../lib"`, which resolves from the main checkout
-and not a worktree), a top-level symlink the worktree lacks, an environment no
-`uv.lock` describes. Deal with each as the repo's own instructions say. A repo that
-needs more than the defaults says so once, in an executable
+and not a worktree), a top-level symlink the worktree still lacks, an environment no
+`uv.lock` describes. Deal with each as the repo's own instructions say.
+
+**Recorded symlinks.** In a repo with a `.symlinks.toml` and no hook, `start` runs
+`uvx repotemplates symlink create`, which fetches
+[repotemplates](https://github.com/gitronald/repotemplates) when it is not installed.
+A symlink it could not make or read does not stop the run: a note gives its state, the
+reason, and the command. Settle that before running anything that reads or writes
+through the symlink, since a tool that creates its output folder makes a real one in
+its place. A re-run of `start` does not try again, so run the command in the note. It
+may ask which folder to link to, and that answer is the user's.
+
+A repo that needs more than the defaults says so once, in an executable
 `.planners/hooks/post-worktree`, which `start` runs from inside the new worktree in
-place of its defaults.
+place of its defaults, the recorded symlinks included.
 
 **Other remotes.** `{cli} remote` names what `origin` is, from its URL and config:
 `github`, `single-branch` (a hosted editor's git bridge that takes one branch, where

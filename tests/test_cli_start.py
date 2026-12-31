@@ -5,6 +5,7 @@ whatever stopped it is dealt with, and a re-run picks up without repeating the w
 before it.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -13,6 +14,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
+from planners import links
 from planners.cli import app
 from tests.helpers import (
     bare_remote,
@@ -582,6 +584,233 @@ def test_setup_reruns_after_a_failed_sync(scene: Scene, tmp_path: Path) -> None:
 
     flag.touch()
     assert "ran setup: ran uv sync" in scene.start().output
+
+
+def _row(
+    path: str, state: str, *detail: str, required: bool = True
+) -> dict[str, object]:
+    return {
+        "path": path,
+        "state": state,
+        "ok": state == "ok",
+        "required": required,
+        "detail": list(detail),
+    }
+
+
+class Recorded:
+    """A scene whose repo records its symlinks, with a stand-in ``uvx``."""
+
+    def __init__(self, scene: Scene, *names: str, record: bool = True) -> None:
+        self.scene = scene
+        self.calls = scene.root.parent / "uvx-calls"
+        self.target = scene.root.parent / "synced"
+        self.target.mkdir()
+        ignored = "".join(f"/{name}\n" for name in names)
+        (scene.root / ".gitignore").write_text(
+            f".worktrees/\n{ignored}", encoding="utf-8"
+        )
+        if record:
+            (scene.root / ".symlinks.toml").write_text("# x\n", encoding="utf-8")
+        commit_all(scene.root, "record the symlinks")
+        git(scene.root, "push", "-q", "origin", "main")
+        for name in names:
+            (scene.root / name).symlink_to(self.target)
+        self.uvx("exit 0\n")
+
+    def uvx(self, body: str) -> None:
+        write_script(
+            self.scene.bin / "uvx", f'echo "$PWD $@" >> "{self.calls}"\n{body}'
+        )
+
+    def answers(
+        self, code: int, *rows: dict[str, object], problems: tuple[str, ...] = ()
+    ) -> None:
+        """Make the symlinks that are not ``missing``, and print the report."""
+        report = self.scene.root.parent / "report.json"
+        report.write_text(
+            json.dumps({"problems": list(problems), "symlinks": list(rows)}),
+            encoding="utf-8",
+        )
+        made = "".join(
+            f'ln -s "{self.target}" "{row["path"]}"\n'
+            for row in rows
+            if row["state"] != "missing"
+        )
+        self.uvx(f'{made}cat "{report}"\nexit {code}\n')
+
+    def ran(self) -> list[str]:
+        if not self.calls.exists():
+            return []
+        return self.calls.read_text(encoding="utf-8").splitlines()
+
+
+_BY_HAND = f"run `uvx repotemplates symlink create {_TREE}`"
+
+
+def test_setup_runs_nothing_without_a_symlink_record(scene: Scene) -> None:
+    recorded = Recorded(scene, "data", record=False)
+    result = scene.start()
+    assert "note: data is a symlink in the main checkout" in result.output
+    assert recorded.ran() == []
+
+
+def test_setup_makes_the_recorded_symlinks_once(scene: Scene) -> None:
+    recorded = Recorded(scene, "data", "stray")
+    recorded.answers(0, _row("data", "ok"))
+    result = scene.start()
+    assert "ran setup: made the recorded symlinks" in result.output
+    assert (scene.worktree / "data").is_symlink()
+    # Made by the time the missing ones are looked for. The other is not recorded.
+    assert "note: data is" not in result.output
+    assert "note: stray is a symlink in the main checkout" in result.output
+
+    assert "done setup:" in scene.start().output
+    assert recorded.ran() == [
+        f"{scene.worktree.resolve()} repotemplates symlink create --json"
+    ]
+
+
+def test_setup_goes_on_past_a_symlink_that_cannot_be_made(scene: Scene) -> None:
+    recorded = Recorded(scene, "data", "drive")
+    recorded.answers(
+        1,
+        _row("data", "missing", "2 folders match", "no terminal"),
+        _row("drive", "ok"),
+    )
+    result = scene.start()
+    assert "ran setup: made some of the recorded symlinks" in result.output
+    assert (
+        "note: the recorded symlink data was not made (missing): "
+        "2 folders match; no terminal"
+    ) in result.output
+    assert _BY_HAND in result.output
+    # One note for it, and none for the one that was made.
+    assert "note: data is a symlink" not in result.output
+    assert "drive" not in result.output.split("note:", 1)[1]
+    # The run went on to its push stop.
+    assert "stopped: push main and" in result.output
+
+
+def test_setup_does_not_call_a_made_symlink_missing(scene: Scene) -> None:
+    recorded = Recorded(scene, "data")
+    recorded.answers(1, _row("data", "mount-down", "the mount does not answer"))
+    result = scene.start()
+    assert (
+        "note: the recorded symlink data is there and failed its check (mount-down): "
+        "the mount does not answer"
+    ) in result.output
+    assert "ran setup: made the recorded symlinks" in result.output
+    assert "was not made" not in result.output
+
+
+@pytest.mark.parametrize(
+    "rows", [(), (_row("data", "missing", "not here", required=False),)]
+)
+def test_setup_claims_no_symlink_that_was_not_made(
+    scene: Scene, rows: tuple[dict[str, object], ...]
+) -> None:
+    """The command exits 0 for an empty record and for an optional one not found."""
+    Recorded(scene, "data").answers(0, *rows)
+    result = scene.start()
+    assert "made the recorded" not in result.output
+    assert "note: data is a symlink in the main checkout" in result.output
+
+
+def test_setup_takes_success_without_a_report_as_made(scene: Scene) -> None:
+    Recorded(scene, "data").uvx("exit 0\n")
+    assert "ran setup: made the recorded symlinks" in scene.start().output
+
+
+def test_setup_goes_on_when_a_symlinks_place_cannot_be_read(scene: Scene) -> None:
+    """A name too long to look up stands in for a folder that cannot be read."""
+    name = "x" * 300
+    Recorded(scene, "data").answers(1, _row(name, "missing", "cannot read it"))
+    result = scene.start()
+    assert f"the recorded symlink {name} was not made (missing)" in result.output
+    assert "skipped setup: the recorded symlinks were not made, or" in result.output
+    assert "stopped: push main and" in result.output
+
+
+def test_setup_leaves_out_an_optional_symlink(scene: Scene) -> None:
+    recorded = Recorded(scene, "data")
+    recorded.answers(
+        1,
+        _row("data", "missing", "not found"),
+        _row("extra", "missing", "not here", required=False),
+    )
+    assert "extra" not in scene.start().output
+
+
+@pytest.mark.parametrize(
+    ("body", "why"),
+    [
+        ("echo 'no such command' >&2\nexit 2\n", "no such command"),
+        ("echo first\necho '[1, 2]'\nexit 1\n", "[1, 2]"),
+        ("echo '[]'\nexit 1\n", "[]"),
+        ("echo '{}'\nexit 1\n", "{}"),
+        ("""echo '{"symlinks": [3], "problems": []}'\nexit 1\n""", '"symlinks": [3]'),
+        (
+            """echo '{"symlinks": [{"path": "data"}], "problems": []}'\nexit 1\n""",
+            '{"path": "data"}',
+        ),
+        ("""echo '{"symlinks": [], "problems": 1}'\nexit 1\n""", '"problems": 1'),
+        ("""echo '{"symlinks": [], "problems": [1]}'\nexit 1\n""", '"problems": [1]'),
+        (
+            "printf '╭─ Error ─╮\\n│ No such command. │\\n╰───────╯\\n' >&2\nexit 2\n",
+            "or not checked: No such command.; run",
+        ),
+        ("exit 4\n", "it printed nothing"),
+        (
+            """echo '{"symlinks": [], "problems": []}'\nexit 1\n""",
+            "it exited 1 and named no symlink",
+        ),
+    ],
+)
+def test_setup_falls_back_to_a_plain_note(scene: Scene, body: str, why: str) -> None:
+    """An answer that is not the expected JSON still ends in the command to run."""
+    Recorded(scene, "data").uvx(body)
+    result = scene.start()
+    assert "note: the symlinks .symlinks.toml records were not made, or not" in (
+        result.output
+    )
+    assert why in result.output
+    assert _BY_HAND in result.output
+    assert "stopped: push main and" in result.output
+
+
+def test_setup_quotes_a_record_that_cannot_be_used(scene: Scene) -> None:
+    Recorded(scene, "data").answers(2, problems=("not valid TOML", "no path"))
+    result = scene.start()
+    assert "or not checked: not valid TOML; no path; run" in result.output
+
+
+def test_setup_gives_up_on_a_symlink_command_that_hangs(scene: Scene) -> None:
+    Recorded(scene, "data").uvx("sleep 60\n")
+    scene.monkeypatch.setattr(links, "TIMEOUT", 0.5)
+    result = scene.start()
+    assert "no answer in 0.5 seconds, which a stalled mount can cause" in result.output
+    assert _BY_HAND in result.output
+    assert "stopped: push main and" in result.output
+
+
+def test_setup_goes_on_without_uvx(scene: Scene) -> None:
+    Recorded(scene, "data")
+    scene.monkeypatch.setattr(links, "COMMAND", ("no-such-uvx", "repotemplates"))
+    result = scene.start()
+    assert "or not checked: cannot run no-such-uvx:" in result.output
+    assert "stopped: push main and" in result.output
+
+
+def test_setup_leaves_the_recorded_symlinks_to_the_repos_hook(scene: Scene) -> None:
+    recorded = Recorded(scene, "data")
+    hooks = scene.root / ".planners" / "hooks"
+    hooks.mkdir()
+    write_script(hooks / "post-worktree", "exit 0\n")
+    commit_all(scene.root, "add hook")
+    git(scene.root, "push", "-q", "origin", "main")
+    assert "ran setup: ran the post-worktree hook" in scene.start().output
+    assert recorded.ran() == []
 
 
 def test_start_asks_for_a_push_of_commits_on_the_branch(scene: Scene) -> None:
