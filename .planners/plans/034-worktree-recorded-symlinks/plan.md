@@ -66,6 +66,8 @@ In the default setup, after the environment sync, when the worktree has a
    line is not enough: with two links it can describe the one that worked. The
    command also exits 1 when it made a link whose mount is down or whose folder
    is empty, so the note gives the state and does not call that link missing.
+   When the output is not JSON of the expected shape, the note says only that the
+   links were not made or not checked, with the command and what it printed.
    A dropped mount or a first-time question about where a drive is mounted is
    the user's to answer, and the branch and its PR are still worth having
 4. Look for missing links after the command has run, not before. A link it made
@@ -79,6 +81,11 @@ a stalled mount can hang with nothing to answer. A healthy run takes under a
 second.
 
 ### Decisions to settle before building
+
+All three were settled as leaned on 2026-12-30. `repotemplates` is not a
+dependency of the package: planners relies on the record's file name, the one
+command, and the state and detail fields of its JSON, and a failure of any of
+them ends in a note.
 
 1. **Whether planners names another tool.** The alternative is a generic
    "extra setup commands" list in the repo that runs after the default setup,
@@ -115,7 +122,9 @@ second.
    times out, present and `uvx` missing, present with a hook (the hook runs, the command does not),
    and a re-run after the setup marker exists (nothing runs again)
 4. The `implement` skill's worktree section and the rule's Worktrees text name
-   the new step, and the changelog records it
+   the new step, and the changelog records it. The docs say that `uvx` fetches
+   and runs `repotemplates` when it is not installed, and only in a repo with
+   the record
 
 ### Risks
 
