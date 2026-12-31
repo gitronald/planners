@@ -3055,6 +3055,43 @@ def _one_subplan(
         raise typer.Exit(1) from None
 
 
+def _refuse_loose_siblings(root: Path, plan: Path, own: Path, label: str) -> None:
+    """Exit when a commit of the umbrella would leave out another subplan's status.
+
+    The umbrella's table has a row for every subplan, so committing it with the
+    file of one alone would publish the others' new statuses without the files that
+    are their record. A sibling is not swept into the commit instead, since its
+    change, and its Log entry, belong with its own work. An edit that leaves a
+    sibling's status as ``HEAD`` has it is not in the table, and is ignored.
+    """
+    loose = [
+        path
+        for path in _subplan_files(plan.parent)
+        if path != own
+        and not _is_unmodified(root, path)
+        and _frontmatter_at_head(root, path).get("status")
+        != parse_frontmatter(
+            split_frontmatter(path.read_text(encoding="utf-8", errors="replace"))[0]
+            or ""
+        ).get("status")
+    ]
+    if not loose:
+        return
+    named = _series([path.name for path in loose], "and")
+    has, it, belongs = (
+        ("has", "it", "it belongs")
+        if len(loose) == 1
+        else ("have", "them", "they belong")
+    )
+    specs = shlex.join(str(_shown(path, root)) for path in (*loose, plan))
+    _err(
+        f"error: nothing changed for subplan {label}: {named} {has} a status that is "
+        "not committed, and this commit would carry the table's row without the file."
+    )
+    _err(f"commit {it} first, with the work {belongs} to: git add {specs}")
+    raise typer.Exit(1)
+
+
 def _refuse_start(plan: Path, umbrella: PlanMetadata, sub: SubplanMetadata) -> None:
     """Exit when the subplan ``sub`` is not one that can start now."""
     label = f"{umbrella.prefix}{sub.letter}"
@@ -3124,6 +3161,7 @@ def _start_subplan(root: Path, plan: Path, letter: str) -> None:
             f"but HEAD is {where}. Run it in the plan's worktree."
         )
         raise typer.Exit(1)
+    _refuse_loose_siblings(root, plan, path, label)
 
     if resuming:
         _sync_subplans(root, plan, {})
@@ -3172,6 +3210,8 @@ def _finish_subplan(
             "subplan can be finished."
         )
         raise typer.Exit(1)
+    if commit:
+        _refuse_loose_siblings(root, plan, path, label)
 
     if resuming:
         _sync_subplans(root, plan, {})

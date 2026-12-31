@@ -476,3 +476,80 @@ def test_subplans_refuses_options_that_do_not_go_together(
     assert result.exit_code == 1
     assert message in result.output
     assert _snapshot(plan_dir) == before
+
+
+# --- what a commit of the umbrella carries
+
+
+@pytest.mark.parametrize(
+    "args", [["--start", "b"], ["--finish", "c", "--commit"]], ids=["start", "finish"]
+)
+@pytest.mark.parametrize(
+    "earlier",
+    [["--finish", "a"], ["--set", "a=blocked"]],
+    ids=["after-finish", "after-set"],
+)
+def test_a_commit_refuses_to_leave_out_another_subplans_status(
+    earlier: list[str], args: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The umbrella's table already has a's new status, so a commit of the umbrella
+    # without a's file would have the two disagree in a clean checkout.
+    plan_dir = _repo(
+        tmp_path, {"a-look": "active", "b-build": "draft", "c-doc": "active"}
+    )
+    monkeypatch.chdir(tmp_path)
+    first = runner.invoke(app, ["subplans", "012", *earlier], input="Looked.\n")
+    assert first.exit_code == 0, first.output
+    before = _snapshot(plan_dir)
+
+    refused = runner.invoke(app, ["subplans", "012", *args], input="Written.\n")
+    assert refused.exit_code == 1
+    assert "a-look.md has a status that is not committed" in refused.output
+    line = f"git add {_PLAN_DIR}/subplans/a-look.md {_PLAN_DIR}/plan.md"
+    assert f"commit it first, with the work it belongs to: {line}" in refused.output
+    assert _snapshot(plan_dir) == before
+    assert _subject(tmp_path) == "initial commit"
+
+    git(tmp_path, *line.split()[1:])
+    git(tmp_path, "commit", "-qm", "the work")
+    result = runner.invoke(app, ["subplans", "012", *args], input="Written.\n")
+    assert result.exit_code == 0, result.output
+    assert git_out(tmp_path, "status", "--porcelain") == ""
+    assert runner.invoke(app, ["subplans", "012"]).exit_code == 0
+
+
+def test_a_commit_names_a_new_subplan_that_is_not_committed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _repo(tmp_path, {"b-build": "draft"})
+    monkeypatch.chdir(tmp_path)
+    args = ["add", "doc", "--parent", "12", "--nested", "--no-commit"]
+    assert runner.invoke(app, args).exit_code == 0
+    result = runner.invoke(app, ["subplans", "012", "--start", "b"])
+    assert result.exit_code == 1
+    assert "c-doc.md has a status that is not committed" in result.output
+
+
+def test_a_commit_ignores_a_sibling_edit_that_leaves_its_status_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Another agent's note in its own subplan does not touch the table.
+    _repo(tmp_path, {"a-look": "active", "b-build": "draft"})
+    monkeypatch.chdir(tmp_path)
+    assert runner.invoke(app, ["log", "012a", "Half.", "--no-commit"]).exit_code == 0
+    result = runner.invoke(app, ["subplans", "012", "--start", "b"])
+    assert result.exit_code == 0, result.output
+    assert git_out(tmp_path, "status", "--porcelain") == (
+        f" M {_PLAN_DIR}/subplans/a-look.md\n"
+    )
+
+
+def test_two_subplans_can_finish_before_one_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _repo(tmp_path, {"a-look": "active", "b-build": "active"})
+    monkeypatch.chdir(tmp_path)
+    for letter in ("a", "b"):
+        args = ["subplans", "012", "--finish", letter]
+        result = runner.invoke(app, args, input="Done.\n")
+        assert result.exit_code == 0, result.output

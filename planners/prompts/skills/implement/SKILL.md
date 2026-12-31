@@ -260,6 +260,11 @@ to create.
    start one anyway, or a subplan that was under way comes back from `blocked`,
    run `{cli} subplans 012 --set d=active` first: `--start` then commits that
    change. Never edit the table's Status column by hand.
+
+   It also refuses while another subplan has a status that is not committed, as
+   after a `--finish` whose files still wait for their commit, and prints the
+   `git add` line for it. The commit carries the umbrella's whole table, which
+   would otherwise say something that no committed file does.
 4. **Re-read the subplan against the branch as it stands.** Subplans are written
    together, before any of them runs, so the later ones go stale as the earlier
    ones land: names that have changed, numbers that have moved, work that is no
@@ -284,7 +289,8 @@ to create.
    prints the `git add` line for them: run it before the last commit of the
    work, so the entry rides with the change it describes. `--commit` commits
    them alone, as `plan [log]: 012d - <step>`, for a subplan whose work is
-   already committed or changed no file. Finish it only when its checks ran
+   already committed or changed no file, with the same refusal over another
+   subplan's uncommitted status. Finish it only when its checks ran
    and passed.
 
    Then bring the umbrella's `## Handoff` current: name the next subplan and why,

@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Note, one that needs a subplan that is not `done`, an umbrella that is not `active`,
   and a checkout that is not on the branch of the work. A subplan already set `active`
   with `--set` and not committed has that change committed.
+- `--start`, and `--finish` with `--commit`, refuse while another subplan of the umbrella
+  has a status that is not committed, and print the `git add` line for it: the commit
+  carries the umbrella's table, whose row would otherwise precede the subplan's file.
 - `planners subplans <NNN> --finish <letter>` appends the Log entry given on stdin, sets
   the subplan `done`, and regenerates the table. It leaves the files uncommitted, to go
   in with the work, and prints the `git add` line for them; `--commit` commits them alone
